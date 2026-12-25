@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function sum9(h, i) {
+      return h[i] + h[i+1] + h[i+2] + h[i+3] + h[i+4] + h[i+5] + h[i+6] + h[i+7] + h[i+8];
+    }
+    function goodScore(d) {
+      return d.keys().hasOnly(['name', 'total', 'par', 'holes', 'golfer', 'at'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 20
+        && d.golfer is string && d.golfer.size() <= 20
+        && d.par is int && d.par > 20 && d.par < 80
+        && d.holes is list && (d.holes.size() == 9 || d.holes.size() == 18)
+        && d.total == (d.holes.size() == 9 ? sum9(d.holes, 0) : sum9(d.holes, 0) + sum9(d.holes, 9))
+        && d.total >= d.holes.size() * 2 && d.total <= d.holes.size() * 10
+        && d.at == request.time;
+    }
+    // All-time leaderboards: everyone can look, and you can only post or improve your own score
+    match /boards/{board}/scores/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && board.matches('^[a-z]+_[a-z]+_(casual|pro|tour)$') && goodScore(request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && goodScore(request.resource.data) && request.resource.data.total <= resource.data.total;
+    }
+  }
+}
