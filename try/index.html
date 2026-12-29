@@ -1384,9 +1384,9 @@ COURSES.juniper={n:'The Kings Bay',d:'18 holes, big hills, six par 3s',nines:['O
 for(const k in COURSES.juniper.rounds)COURSES.juniper.rounds[k].best='birdie-try-best-juniper-'+k;
 for(const k in COURSES.willow.rounds)COURSES.willow.rounds[k].best='birdie-try-best-willow-'+k;
 const FAN={lava:['Ember Island',['Leap of Faith','Hot Corner','Up the Flank','Cinder Step','Split Stream','The Blowhole','Black Sands','Long Shadow','Eruption'],'lava, ocean and black sand',['The hill on the right kicks balls toward the flag. Left is a deep bunker.','Carry more lava for a shorter shot in. Safe is far right, with a bunker waiting.','Wide left of the vent, or squeeze right for the short way home. The green is a bowl.','Small green on a pedestal. A miss rolls well away.','Lava runs down the middle. Left is tighter but shorter. The green runs away from you.','Blind over the cinder cone into a bowl, or go left and see it. Trust the bowl.','The beach side is shorter the whole way. How close do you dare?','A ridge splits this green. Use the bank on the left to feed it in.','Left shelf is high and sees the green. The low road runs farther. Lava waits before the green.']],mesa:['Scorpion Canyon',['Mind the Drop','Box Canyon','The Big Jump','Dry Wash','Rattler','Horseshoe','Split Rock','Buzzard Perch','Last Stage'],'canyons, cactus and red rock',['Left of the middle bunkers opens up the green. Right is wider but looks over sand.','A long, skinny green with a trough across it. Get to the right half.','Left of the lone mesa runs downhill but hugs the canyon. Right is safe. Nothing behind the green but air.','A sandy wash cuts across on a slant. Carry it left and the green opens up.','It bends right, then left, around two canyon fingers. Shape it or cut the corner.','Rocks all around and a bowl inside. Bank it off the wall if you like.','Two fairways. Left is a jump to a skinny shelf with a flip in. Right is the long way.','Front half is a high shelf, back half is a hollow. Land it short and let it tumble down.','The widest fairway in the desert. Hug the canyon for the best look at a huge green.']],frost:['Frostbite Bay',['Thin Ice','Iceberg Row','Crevasse','Snowdrift','Ice Rink','Polar Express','Whiteout','Glacier','Northern Lights'],'snow, slick ice and northern lights',['Take a little off and skid it across the ice to drive this green. Safe is right.','The bunker cuts the green in two. Pick your side.','The frozen river gives you extra yards, but it runs into the crevasse.','No bunkers here. Snowdrifts hide the green from the right, so favor the left.','Tiny green, ringed by ice. Miss it and enjoy the ride.','Skid the second shot across the lake to get home in two.','The green tilts away from you. Land it short and let it run. Sea all down the left.','Aim at the big slope on the left and watch it come back.','A crack splits the fairway. Left opens up the top shelf.']]};
-for(const k in FAN){COURSES[k]={n:FAN[k][0],d:FAN[k][2],nines:['OUT'],num:i=>i+1,file:'try/'+k+'.js',rounds:{test:{n:'All 9 holes',seq:seq(0,9),best:'birdie-try-best-nine-'+k}}};}
+for(const k in FAN){COURSES[k]={n:FAN[k][0],d:FAN[k][2],nines:['OUT'],num:i=>i+1,file:k+'.js',rounds:{nine:{n:'All 9 holes',seq:seq(0,9),best:'birdie-try-best-nine-'+k}}};}
 COURSES.maple.holes=placeSite(HOLES,GEO,SITE,1.0936);
-const PARS={lava:{test:35},mesa:{test:35},frost:{test:35},maple:{front:36,back:36,full:72},willow:{red:36,blue:36,gold:36,redblue:72,bluegold:72,goldred:72},juniper:{front:36,back:35,full:71},pussycat:{front:35,back:34,full:69},bluff:{front:36,back:34,full:70},summit:{front:36,back:36,full:72},buccaneer:{front:36,back:35,full:71}};
+const PARS={lava:{nine:35},mesa:{nine:35},frost:{nine:35},maple:{front:36,back:36,full:72},willow:{red:36,blue:36,gold:36,redblue:72,bluegold:72,goldred:72},juniper:{front:36,back:35,full:71},pussycat:{front:35,back:34,full:69},bluff:{front:36,back:34,full:70},summit:{front:36,back:36,full:72},buccaneer:{front:36,back:35,full:71}};
 let louOK=false;
 function louUnlocked(){if(louOK)return true;try{if(localStorage.getItem('birdie-try-louwon'))return louOK=true;}catch(e){}return false;}
 const MAY_NEED=5;
@@ -1442,10 +1442,20 @@ function nList(){let l=store.get('birdie-try-north',null);if(Array.isArray(l))re
   store.set('birdie-try-north',l);return l;}
 const nProg=()=>{const l=nList();return{r:Math.min(NORTH.need,l.length),c:Math.min(NORTH.courses,new Set(l.map(q=>q[0])).size)};};
 const nOpen=()=>{const p=nProg();return p.r>=NORTH.need&&p.c>=NORTH.courses;};
-const courseOpen=c=>c!==NORTH.c||nOpen();
-const nLeft=()=>{const p=nProg();return`${p.r} of ${NORTH.need} rounds, ${p.c} of ${NORTH.courses} courses`;};
+/* Ember Island opens with any round at 3 under or better, Scorpion Canyon with one at Ember Island, Frostbite Bay with one at Scorpion Canyon. Any level, tournaments too.
+   The first time, best rounds already on this phone count. */
+const FAN_PAR=-3,FAN_FROM={lava:null,mesa:'lava',frost:'mesa'};
+function fanGot(){let o=store.get('birdie-try-fan',null);if(o&&typeof o==='object')return o;o={};
+  for(const c in COURSES)for(const k in COURSES[c].rounds)for(const L in LEVELS){let v=0;try{v=+localStorage.getItem(COURSES[c].rounds[k].best+LEVELS[L].key)||0;}catch(e){}if(v&&v-PARS[c][k]<=FAN_PAR)fanMark(o,c);}
+  const ev=store.get('birdie-try-events',{});for(const k of['day','week'])if(ev[k]&&ev[k].total-ev[k].par<=FAN_PAR)o.lava=1;
+  store.set('birdie-try-fan',o);return o;}
+function fanMark(o,c){o.lava=1;for(const k in FAN_FROM)if(FAN_FROM[k]===c)o[k]=1;}
+const fanOpen=k=>{const o=fanGot();return!!o[k]&&(k==='lava'||fanOpen(FAN_FROM[k]));};
+const fanHow=k=>FAN_FROM[k]?`Finish a round at ${COURSES[FAN_FROM[k]].n} at 3 under or better.`:'Finish any round on any course at 3 under or better.';
+const courseOpen=c=>FAN[c]?fanOpen(c):c!==NORTH.c||nOpen();
+const nLeft=(c=WANT)=>{if(FAN[c])return FAN_FROM[c]?`3 under at ${COURSES[FAN_FROM[c]].n} opens it`:'3 under on any course opens it';const p=nProg();return`${p.r} of ${NORTH.need} rounds, ${p.c} of ${NORTH.courses} courses`;};
 let nNote=null;
-function nRound(){nNote=null;if(S.t||S.level==='casual'||RD().seq.length!==9||nOpen())return;const d=S.scores.reduce((x,y)=>x+y,0)-parOf(RD().seq);if(!(d<=NORTH.par))return;const l=nList();if(l.some(q=>q[3]===S.rid))return;l.push([S.course,S.level,d,S.rid]);store.set('birdie-try-north',l);nNote=S.rid;}
+function nRound(){nNote=null;{const d=S.scores.reduce((x,y)=>x+y,0)-parOf(RD().seq);if(d<=FAN_PAR){const o=fanGot();fanMark(o,S.course);store.set('birdie-try-fan',o);}}if(S.t||S.level==='casual'||RD().seq.length!==9||nOpen())return;const d=S.scores.reduce((x,y)=>x+y,0)-parOf(RD().seq);if(!(d<=NORTH.par))return;const l=nList();if(l.some(q=>q[3]===S.rid))return;l.push([S.course,S.level,d,S.rid]);store.set('birdie-try-north',l);nNote=S.rid;}
 function saveDone(n){if(!TIPS.off){TIPS={off:1};newTip();saveTips();}if(S.t)return;const last=S.pos===RD().seq.length-1;S.scores[S.pos]=n;stDone(n,state==='holed');last?saveShot(n):saveAt(S.pos+1);}
 addEventListener('pagehide',finishShot);document.addEventListener('visibilitychange',()=>{if(document.hidden)finishShot();});
 function backdrop(){S.t=null;if(S.ev){S.ev=null;setLevel(S.evLv);}const v=savedRound();S.scores=[];S.round=Object.keys(CR.rounds)[0];startHole(0);saveRound(v);showMenu();}
@@ -1489,11 +1499,11 @@ function showMenu(){
   $('#banner').hidden=true;$('#toast').innerHTML='';const box=$('#scorecard');box.hidden=false;pickScreen(box);
 }
 // the opening screen: swipe to a course, pick holes, level and golfer, then PLAY
-const deckKeys=()=>Object.keys(COURSES).sort((a,b)=>(!!FAN[b]-!!FAN[a])||(a===NORTH.c)-(b===NORTH.c));   // the prize course goes last
+const deckKeys=()=>Object.keys(COURSES).sort((a,b)=>((a===NORTH.c)*2+!!FAN[a])-((b===NORTH.c)*2+!!FAN[b]));   // the prize course goes last
 let deckT=0,deckHold=false,preT=0;
 const LOCK='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/></svg>';
 function cardHtml(k){const C=COURSES[k],open=courseOpen(k),p=open?null:nProg(),pips=(n,of)=>`<i class="pips">${Array.from({length:of},(_,i)=>`<u${i<n?' class="on"':''}></u>`).join('')}</i>`;
-  return`<button class="cd${open?'':' lk'}" data-cr="${k}" aria-pressed="${k===WANT}"><img src="cards/${k}.jpg" alt="" decoding="async"><span class="cdt"><b>${C.n}</b>${open?`<small data-low="${k}"></small>`:''}</span>${open?'':`<span class="lkb"><strong>${LOCK}Locked</strong><em>Shoot 4 under or better in five 9-hole rounds on 4 different courses, Pro or Tour.</em><span class="lkp"><span>Rounds ${pips(p.r,NORTH.need)}</span><span>Courses ${pips(p.c,NORTH.courses)}</span></span></span>`}</button>`;}
+  return`<button class="cd${open?'':' lk'}" data-cr="${k}" aria-pressed="${k===WANT}"><img src="cards/${k}.jpg" alt="" decoding="async"><span class="cdt"><b>${C.n}</b>${open?`<small data-low="${k}"></small>`:''}</span>${open?'':`<span class="lkb"><strong>${LOCK}Locked</strong>${FAN[k]?`<em>${fanHow(k)} Any level counts.</em>`:`<em>Shoot 4 under or better in five 9-hole rounds on 4 different courses, Pro or Tour.</em><span class="lkp"><span>Rounds ${pips(p.r,NORTH.need)}</span><span>Courses ${pips(p.c,NORTH.courses)}</span></span>`}</span>`}</button>`;}
 function deckTo(k,smooth){const d=$('.deck'),b=d&&d.querySelector(`[data-cr=${k}]`);if(b)d.scrollTo({left:b.offsetLeft-(d.clientWidth-b.offsetWidth)/2,behavior:smooth?'smooth':'instant'});}
 function deckAt(){const d=$('.deck'),m=d.scrollLeft+d.clientWidth/2;let b=null,g=1e9;for(const c of d.children){const q=Math.abs(c.offsetLeft+c.offsetWidth/2-m);if(q<g){g=q;b=c;}}return b&&b.dataset.cr;}
 function pickCourseCard(k){if(k===WANT||state!=='menu')return;setWant(k);pickFill();
@@ -1532,8 +1542,10 @@ function pickFill(){
    Changing EV_COURSES or EV_ROUNDS changes the schedule, including the one running now. */
 const EV_PRE='try';   // the test version has its own tournament boards
 const EV_COURSES=['maple','willow','juniper','pussycat','bluff','buccaneer'],EV_LV=['casual','pro','tour'];
-const EV_ROUNDS={day:{maple:['front','back'],willow:['red','blue','gold'],juniper:['front','back'],pussycat:['front','back'],bluff:['front','back'],buccaneer:['front','back'],summit:['front','back']},
-  week:{maple:['full'],willow:['redblue','bluegold','goldred'],juniper:['full'],pussycat:['full'],bluff:['full'],buccaneer:['full'],summit:['full']}};
+const EV_ROUNDS={day:{maple:['front','back'],willow:['red','blue','gold'],juniper:['front','back'],pussycat:['front','back'],bluff:['front','back'],buccaneer:['front','back'],summit:['front','back'],lava:['nine'],mesa:['nine'],frost:['nine']},
+  week:{maple:['full'],willow:['redblue','bluegold','goldred'],juniper:['full'],pussycat:['full'],bluff:['full'],buccaneer:['full'],summit:['full'],lava:['nine'],mesa:['nine'],frost:['nine']}};
+const EVX={day:[20818,'t187'],week:[2976,'t187']},EVXA=['lava','summit','pussycat','juniper','frost'],EVXB=['maple','mesa','willow','buccaneer','bluff'];
+const WIPED={week2974:1};   // this week's board started over when the new courses came out
 const EV7={day:[20817,'s1'],week:[2975,'s1']},EV7A=['summit','willow','juniper','bluff'],EV7B=['maple','pussycat','buccaneer'];
 const EV_NAME={day:'Daily',week:'Weekly'},EV_PREV={day:"Yesterday's winner",week:"Last week's winner"};
 let SKEW=0;   // how far this phone's clock is from the leaderboard's clock
@@ -1546,8 +1558,10 @@ function evPick(tag,list,n){const L=list.length,b=Math.floor(n/L),mix=q=>{const 
   if(a[0]===mix(b-1)[L-1])[a[0],a[1]]=[a[1],a[0]];return a[n-b*L];}
 // seven courses in two shuffled groups, four then three, so the same one is always at least four days (or weeks) apart
 function evCourse7(k,m){const b=Math.floor(m/7),i=m%7,tag=EV7[k][1]+k;return i<4?evPick(tag+'A',EV7A,b*4+i):evPick(tag+'B',EV7B,b*3+i-4);}
-function evAt(k,n){const s7=n>=EV7[k][0],hf=n%6<3?0:3,c=s7?evCourse7(k,n-EV7[k][0]):evPick(k+'c'+hf,EV_COURSES.slice(hf,hf+3),Math.floor(n/6)*3+n%3),l=evPick(k+'l',EV_LV,n),R=EV_ROUNDS[k][c],h=R[holeRnd('ev-'+k+'h-'+n,0)()*R.length|0];let t='',m=n;do{t=String.fromCharCode(97+m%26)+t;m=Math.floor(m/26);}while(m);
-  return{k,n,c,l,h,id:k+n,b:`${EV_PRE}${k}${s7?'n':''}${t}_${h}_${l}`};}
+// ten courses in two shuffled groups of five
+function evCourseX(k,m){const b=Math.floor(m/5),g=b%2;return evPick(EVX[k][1]+k+'AB'[g],g?EVXB:EVXA,(b>>1)*5+m%5);}
+function evAt(k,n){const sx=n>=EVX[k][0],wz=WIPED[k+n]?'z':'',s7=n>=EV7[k][0],hf=n%6<3?0:3,c=sx?evCourseX(k,n-EVX[k][0]):s7?evCourse7(k,n-EV7[k][0]):evPick(k+'c'+hf,EV_COURSES.slice(hf,hf+3),Math.floor(n/6)*3+n%3),l=evPick(k+'l',EV_LV,n),R=EV_ROUNDS[k][c],h=R[holeRnd('ev-'+k+'h-'+n,0)()*R.length|0];let t='',m=n;do{t=String.fromCharCode(97+m%26)+t;m=Math.floor(m/26);}while(m);
+  return{k,n,c,l,h,id:k+n+wz,b:`${EV_PRE}${k}${wz}${sx?'x':s7?'n':''}${t}_${h}_${l}`};}
 function evNow(k){const t=etNow(),n=k==='day'?t.day:Math.floor((t.day+3)/7),e=evAt(k,n);e.left=k==='day'?86400-t.sec:((n+1)*7-3-t.day)*86400-t.sec;return e;}
 const evLeft=s=>s>=172800?Math.floor(s/86400)+' days':s>=3600?Math.floor(s/3600)+(s<7200?' hour':' hours'):Math.max(1,Math.floor(s/60))+' min';
 const evLabel=e=>`${COURSES[e.c].n} · ${COURSES[e.c].rounds[e.h].n} · ${LEVELS[e.l].n}`,evSlot=k=>'birdie-try-evr-'+k;
@@ -1562,7 +1576,7 @@ let evReq=0;
 function showEvent(k,msg=''){
   const e=evNow(k),d=evDoneRec(e),v=!d&&evSaved(e),n=++evReq,R=COURSES[e.c].rounds[e.h],par=PARS[e.c][e.h],g=v?v.g:S.golfer;
   panel(`<div class="ev"><h2>${EV_NAME[k]} tournament</h2><div class="evw"><b>${COURSES[e.c].n}</b><span>${R.n} · ${R.seq.length} holes · Par ${par}</span><span><u class="lv ${e.l}">${LEVELS[e.l].n}</u> ${evLeft(e.left)} left</span></div>
-    ${courseOpen(e.c)?'':`<p class="evr evn"><b>Try Northgate Acres ${e.k==="week"?"this week":"today"}.</b> It's locked the rest of the time. Yours so far: ${nLeft()}.</p>`}
+    ${courseOpen(e.c)?'':`<p class="evr evn"><b>Try ${COURSES[e.c].n} ${e.k==="week"?"this week":"today"}.</b> It's locked the rest of the time. ${FAN[e.c]?fanHow(e.c):`Yours so far: ${nLeft(e.c)}.`}</p>`}
     ${d?`<div class="evd"><span>Your score</span><b>${toPar(d.total,d.par)}</b><span>${d.total} strokes. That was your one try. ${louUnlocked()?'':`If you're in first when it ends, you unlock Big Lou. `}The next one starts in ${evLeft(e.left)}.</span>${k==='day'&&!mayUnlocked()?`<span class="mayp"><i>${FACES.may}</i>${dailies().length} of ${MAY_NEED} dailies toward Mama May</span>`:''}</div>`
     :`<p class="evr">${v?`You're on hole ${v.i+1} of ${R.seq.length}. Your round is saved, but it has to be finished before time runs out.`:'<b>You get one try.</b> Everyone plays the same pins and wind. You can stop and come back, but you can\'t start over.'+(louUnlocked()?'':' <b>Win it to unlock Big Lou.</b>')}</p>
     ${v?'':`<div class="levels golfers" role="group" aria-label="Golfer">${golferBtns(g)}</div>`}
@@ -1587,7 +1601,9 @@ function evPlay(k,id){const b=$('#evGo'),e=evNow(k);if(e.id!==id){showEvent(k,'T
 function evRecord(total){const e=S.ev,o=store.get('birdie-try-events',{});if(o[e.k]&&o[e.k].id===e.id)return;o[e.k]={id:e.id,total,par:PARS[e.c][e.h]};store.set('birdie-try-events',o);const w=store.get('birdie-try-evwait',[]);w.push([e.k,e.n]);if(e.k==='day'){const l=dailies();if(!l.includes(e.n)){l.push(e.n);store.set('birdie-try-dailies',l);}}store.set('birdie-try-evwait',w.slice(-40));
   queueScore({b:e.b,name:'',total,par:PARS[e.c][e.h],holes:S.scores.slice(),golfer:GF.n});}
 let winBusy=false;
-async function checkWins(){if(winBusy||state!=='menu'||$('#pop'))return;if(mayUnlocked()&&!store.get('birdie-try-mayseen',0)){store.set('birdie-try-mayseen',1);popMay();return;}if(nOpen()&&!store.get('birdie-try-northseen',0)){store.set('birdie-try-northseen',1);popNorth();return;}let w=store.get('birdie-try-evwait',null);
+async function checkWins(){if(winBusy||state!=='menu'||$('#pop'))return;if(store.get('birdie-try-news','')!==NEWS){const old=playedBefore();store.set('birdie-try-news',NEWS);if(old){popNews();return;}}
+  for(const k in FAN_FROM)if(fanOpen(k)&&!store.get('birdie-try-seen-'+k,0)){store.set('birdie-try-seen-'+k,1);popFan(k);return;}
+  if(mayUnlocked()&&!store.get('birdie-try-mayseen',0)){store.set('birdie-try-mayseen',1);popMay();return;}if(nOpen()&&!store.get('birdie-try-northseen',0)){store.set('birdie-try-northseen',1);popNorth();return;}let w=store.get('birdie-try-evwait',null);
   if(!Array.isArray(w)){w=[];const o=store.get('birdie-try-events',{});for(const k of['day','week'])if(o[k]&&typeof o[k].id==='string')w.push([k,+o[k].id.slice(k.length)]);store.set('birdie-try-evwait',w);}
   if(!w.some(([k,n])=>n<evNow(k).n))return;winBusy=true;
   try{await flushScores();const me=(store.get('birdie-rush-auth',null)||{}).uid;
@@ -1597,6 +1613,15 @@ async function checkWins(){if(winBusy||state!=='menu'||$('#pop'))return;if(mayUn
       store.set('birdie-try-evwait',store.get('birdie-try-evwait',[]).filter(q=>q[0]!==k||q[1]!==n));
       if(won){const sq=stGet();sq.w[k]=(sq.w[k]||0)+1;store.set('birdie-try-stats',sq);const fresh=!louUnlocked();giveLou();popWin(e,mine,l.filter(q=>q.total===mine.total).length>1,fresh);break;}}
   }catch(x){}finally{winBusy=false;}}
+function popFan(k){const p=document.createElement('div'),how=FAN_FROM[k]?`Your reward for 3 under or better at ${COURSES[FAN_FROM[k]].n}.`:'Your reward for a round at 3 under or better.',nx=Object.keys(FAN_FROM).find(q=>FAN_FROM[q]===k);p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','You unlocked '+COURSES[k].n);
+  p.innerHTML=`<div class="panel win"><h2>You unlocked ${COURSES[k].n}!</h2><img class="npic" src="cards/${k}.jpg" alt=""><div class="course">${how}${nx?` Shoot 3 under here to open ${COURSES[nx].n}.`:''}</div><div class="actions"><button class="btn primary" id="popX">See the course</button></div></div>`;
+  document.body.appendChild(p);sfx('fan');$('#popX').onclick=()=>{closePop();setWant(k);showMenu();};$('#popX').focus();}
+// once, and only for people who have played before
+const NEWS='1';
+function popNews(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',"What's new");
+  p.innerHTML=`<div class="panel win"><h2>What's new</h2><div class="course" style="text-align:left;line-height:1.45"><p style="margin:0 0 9px"><b>Three new courses.</b> A volcano, a desert canyon and the arctic. Shoot 3 under on any course to open the first one.</p><p style="margin:0 0 9px"><b>Greens are firmer.</b> Shots run more after they land, so plan for it.</p><p style="margin:0 0 9px"><b>Backspin depends on the club and the lie.</b> Wedges stop fast. Long irons and rough don't.</p><p style="margin:0"><b>Pro and Tour are tougher.</b> Harder pins, and fairways that tighten where a full driver lands.</p></div><div class="actions"><button class="btn primary" id="popX">Got it</button></div></div>`;
+  document.body.appendChild(p);$('#popX').onclick=()=>{closePop();setTimeout(checkWins,500);};$('#popX').focus();}
+const playedBefore=()=>{try{return Object.keys(localStorage).some(k=>/^birdie-(rush|try)-(best|events|stats)/.test(k));}catch(e){return false;}};
 function popNorth(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','You unlocked Northgate Acres');
   p.innerHTML=`<div class="panel win"><h2>You unlocked Northgate Acres!</h2><img class="npic" src="cards/summit.jpg" alt="The 8th hole at Northgate Acres"><div class="course">Five rounds at 4 under or better, on four different courses. You earned it.</div><div class="actions"><button class="btn primary" id="popX">See the course</button></div></div>`;
   document.body.appendChild(p);sfx('fan');$('#popX').onclick=()=>{closePop();setWant(NORTH.c);showMenu();};$('#popX').focus();}
@@ -1611,7 +1636,7 @@ function evDone(total){popBoard(S.ev.b,`${EV_NAME[S.ev.k]} tournament · ${evLab
    A code is the whole tournament: course + holes + level + a number that fixes every pin and wind. Add new rounds to the END of T_ROUNDS only. */
 const FORM=null;
 const GAME_URL='https://rmparker39.github.io/birdie-rush-golf/';
-const T_ROUNDS=[['maple','front'],['maple','back'],['maple','full'],['willow','red'],['willow','blue'],['willow','gold'],['willow','redblue'],['willow','bluegold'],['willow','goldred'],['juniper','front'],['juniper','back'],['juniper','full'],['pussycat','front'],['pussycat','back'],['pussycat','full'],['bluff','front'],['bluff','back'],['bluff','full'],['buccaneer','front'],['buccaneer','back'],['buccaneer','full']];
+const T_ROUNDS=[['maple','front'],['maple','back'],['maple','full'],['willow','red'],['willow','blue'],['willow','gold'],['willow','redblue'],['willow','bluegold'],['willow','goldred'],['juniper','front'],['juniper','back'],['juniper','full'],['pussycat','front'],['pussycat','back'],['pussycat','full'],['bluff','front'],['bluff','back'],['bluff','full'],['buccaneer','front'],['buccaneer','back'],['buccaneer','full'],['lava','nine'],['mesa','nine'],['frost','nine']];
 const T_LV=['casual','pro','tour'],T_ABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',T_SEEDS=1<<17;
 function hash32(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;return h>>>0;}
 function makeCode(c,k,l){const ri=T_ROUNDS.findIndex(q=>q[0]===c&&q[1]===k),n0=((Math.random()*T_SEEDS|0)*64+ri)*4+T_LV.indexOf(l);let n=n0,t='';for(let i=0;i<5;i++){t=T_ABC[n%32]+t;n=Math.floor(n/32);}return t.slice(0,3)+'-'+t.slice(3)+T_ABC[hash32(t)%32];}
@@ -1698,7 +1723,7 @@ let flushing=null;
 /* Low scores for the opening screen: top 3 of every round, kept on the phone so they show at once and refresh behind */
 let LOWS=store.get('birdie-try-lows',{}),lowBusy={},lowDirty={};if(!LOWS||typeof LOWS!=='object')LOWS={};
 const lowList=(c,k)=>{const q=LOWS[boardId(c,k,S.level)];return q&&Array.isArray(q.l)?q.l:null;};
-const sameLen=c=>{const n=COURSES[WANT].rounds[wantHoles()].seq.length;return Object.keys(COURSES[c].rounds).filter(k=>COURSES[c].rounds[k].seq.length===n);};
+const sameLen=c=>{const n=COURSES[WANT].rounds[wantHoles()].seq.length,a=Object.keys(COURSES[c].rounds),q=a.filter(k=>COURSES[c].rounds[k].seq.length===n);return q.length?q:a;};
 // best score to par on a course over 9 (or 18) holes, whichever length is picked
 function courseLow(c){let b=null,seen=false;for(const k of sameLen(c)){const l=lowList(c,k);if(!l)continue;seen=true;if(l[0]){const d=l[0].s-PARS[c][k];if(!b||d<b.d)b={d,n:l[0].n};}}return b||(seen?0:null);}
 let lowFail=false;
@@ -1989,7 +2014,7 @@ function showCard(){
   if(last&&S.ev){evRecord(tS);saveRound(null);}else if(last){if(!S.t)saveRound(null);best=bestOf(S.round);if(!best||tS<best){best=tS;try{localStorage.setItem(R.best+LV.key,tS);}catch(e){}}}
   $('#scorecard').innerHTML=`<div class="panel"><h2>${last?'Round complete':'Scorecard'}</h2><div class="course">${S.ev?EV_NAME[S.ev.k]+' tournament · ':''}${S.t?'Tournament '+S.t.code+' · ':''}${COURSE} · ${R.n} · ${LV.n} · ${GF.n}</div>
   ${nine(0)+(full?nine(9):'')}
-  <div class="tot"><span class="best">${best?`Best round: ${best}`:'Circle = birdie · Square = bogey'}</span><b>${full&&tS?`<small>${tS}</small> `:''}${totalStr()}</b></div>${last&&nNote===S.rid?`<div class="won nw"><i><img src="cards/summit.jpg" alt=""></i><div><b>${nOpen()?'Northgate Acres is unlocked!':'Counts toward Northgate Acres'}</b>${nOpen()?'You can play it from the first screen.':nLeft()}</div></div>`:''}
+  <div class="tot"><span class="best">${best?`Best round: ${best}`:'Circle = birdie · Square = bogey'}</span><b>${full&&tS?`<small>${tS}</small> `:''}${totalStr()}</b></div>${last&&nNote===S.rid?`<div class="won nw"><i><img src="cards/summit.jpg" alt=""></i><div><b>${nOpen()?'Northgate Acres is unlocked!':'Counts toward Northgate Acres'}</b>${nOpen()?'You can play it from the first screen.':nLeft(NORTH.c)}</div></div>`:''}
   <div class="actions">${last?'':`<button class="btn" id="againBtn">Save and go home</button>`}${last&&!S.t&&!S.ev?'<button class="btn" id="menuBtn">Menu</button>':''}${last&&S.t?submitLink(S.t):''}<button class="btn${last&&S.t?'':' primary'}" id="cardBtn">${last?(S.ev?'See leaderboard':S.t?'Done':'Play again'):'Next hole'}</button></div></div>`;bindSubmit();
   $('#scorecard').hidden=false;updateHUD();if(!last&&!S.t)saveAt(S.pos+1);
   $('#cardBtn').onclick=()=>{ensureAudio();if(!last){startHole(S.pos+1);return;}if(S.ev){const k=S.ev.k;closePop();backdrop();showEvent(k);return;}const t=S.t;if(!t){startRound(S.round);return;}backdrop();showTour();};if(last&&!S.t&&!S.ev)$('#menuBtn').onclick=()=>backdrop();
