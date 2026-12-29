@@ -144,7 +144,7 @@ button:disabled{cursor:default}
 .pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 
-#spinPanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 190px);padding:12px 14px 14px;width:min(300px,calc(100% - 32px));text-align:center}
+#spinPanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 222px);padding:10px 14px 12px;width:min(300px,calc(100% - 32px));text-align:center}
 #spinPanel h3{margin:0 0 6px;font-family:var(--display);font-weight:700;font-size:18px}
 .spinBox{position:relative;width:180px;height:180px;margin:0 auto;touch-action:none}
 .spinBox span{position:absolute;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--muted)}
@@ -468,6 +468,7 @@ button:disabled{cursor:default}
     <span style="left:-6px;top:50%;transform:translateY(-50%) rotate(-90deg)">CURVE L</span>
     <span style="right:-6px;top:50%;transform:translateY(-50%) rotate(90deg)">CURVE R</span>
   </div>
+  <div id="spinInfo" style="font-size:13px;line-height:1.35;margin:8px 0 8px;min-height:52px"></div>
   <div class="spinBtns"><button class="btn" id="spinReset">Center</button><button class="btn primary" id="spinDone">Done</button></div>
 </div>
 
@@ -542,9 +543,9 @@ const CLUBS = [
   {id:'PT', name:'Putter', carry:32, putter:true},
 ];
 const LEVELS={
-  casual:{n:'Casual',d:'Light wind, wide fairways, forgiving misses',wind:[0,12],zone:1,inset:0,roll:2.2,k:18,miss:1,ps:1,pin:.075,key:''},
-  pro:{n:'Pro',d:'More wind, tighter fairways, faster greens',wind:[3,18],zone:.85,inset:3,roll:2.0,k:19.5,miss:1.25,ps:5/6,pin:.065,key:'-pro'},
-  tour:{n:'Tour',d:'Strong wind, narrow fairways, slick greens, 4 power shots per nine',wind:[6,25],zone:.7,inset:5,roll:1.8,k:21,miss:1.5,ps:4/6,pin:.055,key:'-tour'}};
+  casual:{n:'Casual',d:'Light wind, wide fairways, forgiving misses',wind:[0,12],zone:1,inset:0,roll:2.2,k:18,miss:1,ps:1,pin:.075,firm:.45,hot:.5,pinch:0,tuck:0,key:''},
+  pro:{n:'Pro',d:'More wind, tighter fairways, firmer greens',wind:[3,18],zone:.85,inset:3,roll:2.0,k:19.5,miss:1.25,ps:5/6,pin:.065,firm:.55,hot:.75,pinch:4,tuck:1,key:'-pro'},
+  tour:{n:'Tour',d:'Strong wind, firm greens, tucked pins, 4 power shots per nine',wind:[6,25],zone:.7,inset:5,roll:1.8,k:21,miss:1.5,ps:4/6,pin:.055,firm:.85,hot:1,pinch:7,tuck:2,key:'-tour'}};
 let LV=LEVELS.casual,GREEN_K=18;
 // drive/iron/wedge = extra carry, zone = green zone width, miss = how far bad hits stray
 const GOLFERS={
@@ -629,8 +630,17 @@ function surfaceAt(x,z,h=hole){
   for (const q of h.ice) if (inPoly(q.p,x,z)) return 'ice';
   if (Math.hypot(x-h.green.c[0],z-h.green.c[1])<40) { if (inPoly(h.greenP,x,z)) return 'green'; if (edgeDist(h.greenP,x,z)<2.2) return 'fringe'; }
   if (Math.abs(x)<=5 && Math.abs(z)<=6) return 'tee';
-  return inPoly(h.fair,x,z)&&(!LV.inset||h.par===3||edgeDist(h.fair,x,z)>=LV.inset) ? 'fairway' : 'rough';
+  return inPoly(h.fair,x,z)&&(!LV.inset||h.par===3||edgeDist(h.fair,x,z)>=LV.inset&&!nipped(h,x,z)) ? 'fairway' : 'rough';
 }
+const nipped=(h,x,z)=>{if(h.nipLv!==S.level)nip(h);for(const q of h.nip)if((x-q[0])**2+(z-q[1])**2<q[2]*q[2])return true;return false;};
+// the fairway squeezes in where a full driver finishes, unless that spot already has trouble in the middle or the hole is short enough to drive
+function nip(h){h.nip=[];h.nipLv=S.level;if(!LV.pinch||h.par<4||h.yards<330)return;
+  const F=h.fair,xs=F.map(p=>p[0]),zs=F.map(p=>p[1]),half={};
+  for(let x=Math.min(...xs);x<=Math.max(...xs);x+=3)for(let z=Math.min(...zs);z<=Math.max(...zs);z+=3){const q=Math.hypot(x,z);if(q<215||q>305||!inPoly(F,x,z))continue;
+    if([...h.bunkers,...h.water.map(w=>w.p),...(h.obz||[]),...h.ice.map(w=>w.p)].some(p=>inPoly(p,x,z))&&edgeDist(F,x,z)>4||h.rocks.some(k=>Math.hypot(x-k.x,z-k.z)<k.r))return;
+    const b=Math.round(q/8);half[b]=Math.max(half[b]||0,edgeDist(F,x,z));}
+  for(let i=0;i<F.length;i++){const a=F[i],b=F[(i+1)%F.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/1.5));for(let k=0;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n,q=Math.hypot(x,z);
+    const w=Math.max(0,Math.min(1,(q-222)/18))*Math.max(0,Math.min(1,(300-q)/20)),R=Math.min(LV.inset+LV.pinch*w*w*(3-2*w),(half[Math.round(q/8)]||0)-9);if(w>0&&R>LV.inset)h.nip.push([x,z,R]);}}}
 /* Ground height: smooth cubic surface over the lidar grid. o receives the slope (dx,dz). */
 const bw=f=>[(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6],bd=f=>[-((1-f)**2)/2,(3*f*f-4*f)/2,(-3*f*f+2*f+1)/2,f*f/2];
 function gridH(g,x,z,o){
@@ -1065,7 +1075,13 @@ function placePin(h,rnd=Math.random){
   const flat=(x,z)=>{for(const[a,b]of[[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]]){H(x+a,z+b,o);if(Math.hypot(o.dx,o.dz)>LV.pin)return false;}return true;};
   for(let x=g.c[0]-g.rx;x<=g.c[0]+g.rx;x+=.75)for(let z=g.c[1]-g.rz;z<=g.c[1]+g.rz;z+=.75){if(!inPoly(h.greenP,x,z))continue;const e=edgeDist(h.greenP,x,z);if(e>=3&&flat(x,z)&&!h.bunkers.some(b=>/*dryPin*/nearPoly(b,x,z,2.5)))ok.push([x,z,e]);}
   const far=ok.filter(p=>!h.lastPin||Math.hypot(p[0]-h.lastPin[0],p[1]-h.lastPin[1])>4),L=far.length?far:ok;h.pinSpots=ok.length;
-  if(L.length){const a=L[rnd()*L.length|0],b=L[rnd()*L.length|0],p=a[2]<b[2]?a:b;h.pin=[p[0],p[1]];}else h.pin=h.pin0;
+  if(L.length){let p;
+    if(LV.tuck<2){const a=L[rnd()*L.length|0],b=L[rnd()*L.length|0];p=(a[2]<b[2])===(LV.tuck>0)?a:b;}
+    else{ // Tour: the best guarded of five spots, near an edge, up on a shelf, or with trouble just short of it
+      const f=h.aims.length?h.aims[h.aims.length-1]:h.tee;let top=-1,mid=0;for(const q of L)mid+=H(q[0],q[1]);mid/=L.length;
+      const cost=q=>{const D=Math.hypot(q[0]-f[0],q[1]-f[1]),ux=(q[0]-f[0])/D,uz=(q[1]-f[1])/D;let g=0;for(let k=4;k<=20&&!g;k+=2){const s=surfaceAt(q[0]-ux*k,q[1]-uz*k,h);if(s==='sand'||s==='water'||s==='ob')g=5;}return Math.max(0,8-q[2])+g+Math.min(3,Math.abs(H(q[0],q[1])-mid)*4);};
+      for(let k=0;k<5;k++){const q=L[rnd()*L.length|0],c=cost(q);if(c>top){top=c;p=q;}}}
+    h.pin=[p[0],p[1]];}else h.pin=h.pin0;
   h.lastPin=h.pin;h.spine=h.route=[h.tee,...h.aims,h.pin];
 }
 function buildHole(h){
@@ -1087,7 +1103,7 @@ function buildHole(h){
   for(const p of h.paths){path(p,false);line(3.4,'rgba(70,80,50,.35)');path(p,false);line(2.3,'#a9a79d');}
   path(h.fair);line(9,TH.halo);path(h.greenP);line(12,TH.halo2);path(h.fair);line(3.5,TH.fe);
   striped(h.fair,TH.f,6,false);
-  if(LV.inset&&h.par>3){ctx.save();path(h.fair);ctx.clip();path(h.fair);line(LV.inset*2,TH.fi);ctx.restore();}
+  if(LV.inset&&h.par>3){ctx.save();path(h.fair);ctx.clip();path(h.fair);line(LV.inset*2,TH.fi);nipped(h,0,0);ctx.fillStyle=TH.fi;ctx.beginPath();for(const q of h.nip){ctx.moveTo((q[0]-xmin+q[2])*s,(q[1]-zmin)*s);ctx.arc((q[0]-xmin)*s,(q[1]-zmin)*s,q[2]*s,0,7);}ctx.fill();ctx.restore();}
   const tee=[[-5,-6],[5,-6],[5,6],[-5,6]];path(tee);line(4,TH.fe);striped(tee,TH.tee,2,false);
   path(h.greenP);line(4.4,TH.ge);striped(h.greenP,TH.g,2,true);
   for(const b of h.bunkers){path(b);line(1.8,TH.be);path(b);fill(TH.b);ctx.save();ctx.clip();path(b);line(1.6,TH.bi);ctx.restore();}
@@ -1170,7 +1186,12 @@ const pinV=()=>new V3(hole.pin[0],H(...hole.pin),hole.pin[1]);
 const club=()=>GF.clubs[S.club];
 const isPutt=()=>!!club().putter;
 const touch=()=>GF.short&&!isPutt()&&(isChip()||pinDist()<=100)?GF.short:null;
-const speedCfg=()=>{const c=isPutt()?SPEED.putt:SPEED[S.shotType];return{up:c.up,ret:c.ret,zone:c.zone*LV.zone*(isPutt()?1:GF.zone*(touch()?touch().zone:1))*(isChip()?chipLie().zone:1)};};
+const backSpin=()=>isPutt()?0:Math.max(0,-S.spinV);
+const LOFT=[.08,.12,.22,.38,.6,.82,1],GRIP={ROUGH:.3,'DEEP ROUGH':.12,BURIED:0,BUNKER:.4,PLUGGED:0,ICE:.5};
+const spinGrip=()=>(isChip()?1:LOFT[S.club]||0)*(S.sit&&GRIP[S.sit[3]]!=null?GRIP[S.sit[3]]:1);   // how much backspin this club can put on from this lie
+const spinCarry=()=>isChip()?1:1-.08*backSpin();
+function spinInfo(){const el=$('#spinInfo');if(!el)return;const g=spinGrip(),b=backSpin();el.innerHTML=`Backspin from here: <b>${g>=.75?'strong':g>=.45?'some':g>=.18?'a little':'almost none'}</b><br>${b>0?`Green zone ${Math.round(b*35)}% smaller${isChip()?'':`, ${Math.max(1,Math.round(b*8))}% shorter`}. Miss it and the spin is gone.`:'Clean lies and lofted clubs spin the most.'}`;}
+const speedCfg=()=>{const c=isPutt()?SPEED.putt:SPEED[S.shotType];return{up:c.up,ret:c.ret,zone:c.zone*LV.zone*(isPutt()?1:GF.zone*(touch()?touch().zone:1))*(isChip()?chipLie().zone:1)*(1-.35*backSpin())};};
 // How the ball is sitting: [chance, low, high, name]. The range shows on screen; the exact result is rolled at impact.
 const LIES={rough:[[.5,.80,.90,'ROUGH'],[.32,.70,.84,'DEEP ROUGH'],[.18,.55,.75,'BURIED']],sand:[[.65,.75,.85,'BUNKER'],[.35,.55,.75,'PLUGGED']],fringe:[[1,.92,.97,'FRINGE']],ice:[[1,.82,.95,'ICE']]};
 const inWoods=()=>S.lie==='rough'&&hole.trees.filter(t=>Math.hypot(t.x-S.ball.x,t.z-S.ball.z)<14).length>=2;
@@ -1186,7 +1207,7 @@ const fitChip=()=>{S.cf=pinDist()*1.12/lieFactor()<=15?15:35;};
 // after landing: two shrinking hops, then a roll. This is the speed off the first bounce that makes all of it add up to R yards.
 const HOP2=.5,KEEP2=.8,hopT=v=>2*v/GRAV,chipHop=()=>CHIP.kind[S.shotType].hop;
 const chipSpeed=(R,s,hop)=>{const q=SURF.green.roll;R=Math.max(0,R);if(s==='rough')return Math.sqrt(2*q*R)*.7;const a=KEEP2*KEEP2/(2*q),b=hopT(hop)+KEEP2*hopT(hop*HOP2);return(-b+Math.sqrt(b*b+4*a*R))/(2*a);};
-const chipRunMul=up=>chipLie().run*(1+.5*S.spinV)*clamp(1-2*up,.6,1.6);
+const chipRunMul=up=>chipLie().run*(1+.45*(S.spinV<0?S.spinV*spinGrip():S.spinV))*clamp(1-2*up,.6,1.6);
 // total distance of a short shot along a line: the flight, then the run over the real ground
 function chipReach(pw,dx,dz){const st=stance(dx,dz),tot=fullCarry()*pw*lieFactor()*stCarry(st.up),fly=chipFly(),T=Math.sqrt(8*apexFor(pw)*stApex(st.up)/GRAV),vh=tot*fly/T,vy=GRAV*T/2,X=S.ball.x,Z=S.ball.z,y0=H(X,Z);let d=vh*T,pd=0,pg=1;
   for(let t=T*.4;t<T*3;t+=.04){const e=vh*t,g=y0+vy*t-GRAV/2*t*t-H(X+dx*e,Z+dz*e);if(g<=0){d=pd?pd+(e-pd)*pg/(pg-g||1):e;break;}pd=e;pg=g;}
@@ -1207,7 +1228,7 @@ const pinDist=()=>Math.hypot(hole.pin[0]-S.ball.x,hole.pin[1]-S.ball.z);
 const apexFor=pw=>isChip()?(k=>Math.max(k.apex,chipLie().sand?6.5:0)*(k.low+(1-k.low)*Math.min(1,pw*fullCarry()/28)))(CHIP.kind[S.shotType]):club().apex*(S.shotType==='approach'?.8:1)*(.55+.45*pw);
 const rise=()=>H(...hole.pin)-H(S.ball.x,S.ball.z);
 // where a shot at this power comes down on the real ground, ignoring wind
-function carryAt(pw,dx,dz){if(isChip())return chipReach(pw,dx,dz);const st=stance(dx,dz),T=Math.sqrt(8*apexFor(pw)*stApex(st.up)/GRAV),vh=fullCarry()*lieFactor()*stCarry(st.up)*pw/T,vy=GRAV*T/2,y0=H(S.ball.x,S.ball.z);let pd=0,pg=1;
+function carryAt(pw,dx,dz){if(isChip())return chipReach(pw,dx,dz);const st=stance(dx,dz),T=Math.sqrt(8*apexFor(pw)*stApex(st.up)/GRAV),vh=fullCarry()*spinCarry()*lieFactor()*stCarry(st.up)*pw/T,vy=GRAV*T/2,y0=H(S.ball.x,S.ball.z);let pd=0,pg=1;
   for(let t=T*.45;t<T*3;t+=.05){const d=vh*t,g=y0+vy*t-GRAV/2*t*t-H(S.ball.x+dx*d,S.ball.z+dz*d);if(g<=0)return pd?pd+(d-pd)*pg/(pg-g||1):d;pd=d;pg=g;}return vh*T;}
 // power that lands the ball at the pin (above 1 = out of reach)
 const pinPower=()=>pinDist()/fullCarry();   // the marker on the bar: plain distance, nothing allowed for
@@ -1302,7 +1323,7 @@ function pickTip(){
   if(seen('sw')<1)return['sw',`<b>Three taps.</b> Drag to aim, then tap SWING to start. Tap again ${far?'when the bar is full':'at '+(easy()?need():'the flag marker')} for power. Tap once more in the <b>green zone</b>.`];
   if(inWoods()&&seen('woods')<1)return['woods','<b>In the trees?</b> Swing away. The ball slips through the leaves near you, but you can still hit a tree farther on, so aim for a gap.'];
   if(S.lie==='sand'&&seen('sand')<1)return['sand',`<b>Sand takes yards off.</b> The percent by the ball is how much of the club you get. ${far?'Use a full swing.':'Stop the bar at '+need()+'.'}`];
-  if(S.lie==='rough'&&seen('rough')<1)return['rough',`<b>Rough takes yards off.</b> The percent by the ball is how much of the club you get. ${far?'Use a full swing.':'Stop the bar at '+need()+'.'}`];
+  if(S.lie==='rough'&&seen('rough')<1)return['rough',`<b>Rough takes yards off, and spin too.</b> The ball will land and run, so aim short of the flag. ${far?'Use a full swing.':'Stop the bar at '+need()+'.'}`];
   const d=aimDir(S.aimA),st=stance(d.x,d.z);
   if(Math.abs(st.side)>=.06&&seen('side')<1)return['side',st.side>0?'<b>The ball is above your feet,</b> so it will go left. Aim a little right.':'<b>The ball is below your feet,</b> so it will go right. Aim a little left.'];
   if(!far&&Math.abs(rise())>=5&&seen('hill')<1)return['hill',rise()>0?`<b>The green is uphill,</b> so the shot plays longer. Stop the bar at ${need()}.`:`<b>The green is downhill,</b> so the shot plays shorter. ${easy()?'Stop the bar at '+need()+'.':'Stop the bar before the flag marker.'}`];
@@ -1756,7 +1777,7 @@ function setupShot(silent){newTip();
 }
 function placeGolfer(){const d=aimDir(S.aimA),r=rightOf(d),off=GF.off[isPutt()?1:0];golfer.position.set(S.ball.x-r.x*off,0,S.ball.z-r.z*off);golfer.userData.y=H(golfer.position.x,golfer.position.z)*.5+S.ball.y*.5;golfer.rotation.y=Math.atan2(-d.z,d.x);}
 function updateAimVisuals(){
-  const d=aimDir(S.aimA),c=isChip()?Math.min(fullCarry(),pinDist()):fullCarry(),rx=S.ball.x+d.x*c,rz=S.ball.z+d.z*c;
+  const d=aimDir(S.aimA),c=isChip()?Math.min(fullCarry(),pinDist()):fullCarry()*spinCarry(),rx=S.ball.x+d.x*c,rz=S.ball.z+d.z*c;
   reticle.position.set(rx,H(rx,rz)+.08,rz);slopeQ(rx,rz,reticle.quaternion);reticle.scale.setScalar(isPutt()?.35:isChip()?.001:1);retRing.material.depthTest=retDot.material.depthTest=isPutt();retRing.visible=isPutt();if(!isPutt()&&!isChip())drawSpread(d);
   const p=aimLineGeo.attributes.position.array;for(let i=0;i<=60;i++){const e=.4+(c-.4)*i/60,x=S.ball.x+d.x*e,z=S.ball.z+d.z*e;p[i*3]=x;p[i*3+1]=H(x,z)+.09;p[i*3+2]=z;}
   aimLineGeo.attributes.position.needsUpdate=true;aimLineGeo.computeBoundingSphere();aimLine.computeLineDistances();
@@ -1803,14 +1824,14 @@ function strike(e){
     B.v.copy(dir).multiplyScalar(v0);B.acc.set(0,0,0);B.rolling=true;B.rollMul=1;B.eff=0;B.chip=false;sfx('putt');
   }else{
     const c=club();if(S.shotType==='power')S.ps--;
-    const tot=fullCarry()*lieMul*stCarry(st.up)*sw.pw*mult*(cs?cs.t:1),carry=cs?tot*chipFly():tot*(1-.04*Math.abs(S.spinV));if(cs)B.run=tot*(1-chipFly())*chipRunMul(st.up)*cs.run;
+    const tot=fullCarry()*lieMul*stCarry(st.up)*sw.pw*mult*(cs?cs.t:1),carry=cs?tot*chipFly():tot*(S.spinV<0?spinCarry():1-.04*S.spinV);if(cs)B.run=tot*(1-chipFly())*chipRunMul(st.up)*cs.run;
     const apex=apexFor(sw.pw)*stApex(st.up)*(cs?cs.apex:1);
     const T=Math.sqrt(8*apex/GRAV);
     B.v.copy(dir).multiplyScalar(carry/T);B.v.y=GRAV*T/2;
     B.acc.copy(r).multiplyScalar(S.spinH*3+(curve*missK+stTurn(st.side)*.36)*.0392*carry/(T*T)).addScaledVector(S.wind,WIND_K*(isChip()?CHIP.wind:1));
-    B.eff=S.spinV-c.spin*.45-Math.min(0,st.up)*1.5;B.rollMul=c.roll*(1+.6*clamp(B.eff,-.6,1));B.chip=isChip();if(B.chip){B.rollMul=1;B.eff=0;B.hop=chipHop();}
+    const bite=backSpin()*spinGrip()*(.35+.65*Math.min(1,sw.pw))*(perfect?1:ae<=z?.72:.1);B.eff=Math.max(0,S.spinV)-bite-c.spin*.45-Math.min(0,st.up)*1.5;B.rollMul=c.roll*(1+.6*clamp(B.eff,-.6,1));B.chip=isChip();if(B.chip){B.rollMul=1;B.eff=0;B.hop=chipHop();}
     // how much speed survives the first bounce on a green: long clubs run, wedges grab; backspin bites hardest on wedges
-    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:S.spinV*(.2+.2*c.spin));B.rolling=false;
+    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:0);B.hot=B.firm=0;if(!isChip()){B.firm=LV.firm;B.hot=S.lie==='rough'?LV.hot*({ROUGH:.65,'DEEP ROUGH':.85}[S.sit&&S.sit[3]]||1):0;B.keep+=B.firm*(.065+B.keep*.35);B.keep+=(Math.max(.40,B.keep)-B.keep)*B.hot;B.eff*=1-.8*B.hot;B.keep-=bite*.24;}B.rolling=false;
     sfx(sw.pw<.05?'whiff':'hit');
   }
   buzz(20);
@@ -1865,7 +1886,7 @@ function land(){
   const o={};H(b.p.x,b.p.z,o);const n=new V3(-o.dx,1,-o.dz).normalize(),vn=Math.min(0,b.v.dot(n)),up=-vn*(b.chip&&s==='green'?.18:P.rest);
   // after the first hit, a low skip only scrubs off speed in proportion to how hard it lands; wedge spin still grabs
   if(b.bounces>0&&s!=='sand'){if(b.chip&&s==='green')f=.42;else{const vt=Math.sqrt(Math.max(.01,b.v.lengthSq()-vn*vn)),R=s==='rough';
-    f=(1-Math.min(R?.6:s==='green'?.28:.36,(R?2.2:s==='green'?.42:.75)*(1+P.rest)*-vn/vt))*clamp(1+1.25*Math.min(0,b.eff),.35,1);}}
+    f=(1-Math.min(R?.6:s==='green'?.28:.36,(R?2.2:s==='green'?.42*(1-.3*(b.firm||0))*(1-.35*(b.hot||0)):.75)*(1+P.rest)*-vn/vt))*clamp(1+1.25*Math.min(0,b.eff),.35,1);}}
   b.bounces++;b.v.addScaledVector(n,-vn).multiplyScalar(f).addScaledVector(n,up);b.acc.set(0,0,0);
   if(up<1.5){b.v.y=0;b.rolling=true;}
 }
@@ -2018,12 +2039,12 @@ $('#sndBtn').onclick=()=>{soundOn=!soundOn;$('#sndBtn').classList.toggle('on',so
 $('#sndBtn').classList.add('on');
 
 // spin picker (opened from the ball-lie widget)
-function drawSpin(){$('#spinDotS').setAttribute('cx',42+S.spinH*13);$('#spinDotS').setAttribute('cy',28-S.spinV*13);$('#spinDotB').setAttribute('cx',90+S.spinH*58);$('#spinDotB').setAttribute('cy',90-S.spinV*58);}
+function drawSpin(){$('#spinDotS').setAttribute('cx',42+S.spinH*13);$('#spinDotS').setAttribute('cy',28-S.spinV*13);$('#spinDotB').setAttribute('cx',90+S.spinH*58);$('#spinDotB').setAttribute('cy',90-S.spinV*58);spinInfo();}
 function closeSpin(){$('#spinPanel').hidden=true;}
-$('#lieBtn').onclick=()=>{if(state!=='aim'||isPutt())return;$('#spinPanel').hidden=!$('#spinPanel').hidden;};
-$('#spinDone').onclick=closeSpin;$('#spinReset').onclick=()=>{S.spinH=S.spinV=0;drawSpin();};
+$('#lieBtn').onclick=()=>{if(state!=='aim'||isPutt())return;$('#spinPanel').hidden=!$('#spinPanel').hidden;spinInfo();};
+$('#spinDone').onclick=closeSpin;$('#spinReset').onclick=()=>{S.spinH=S.spinV=0;drawSpin();updateAimVisuals();updateHUD();};
 let spinDrag=false;
-const setSpin=e=>{const r=$('#spinBox').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.32),y=-(e.clientY-r.top-r.height/2)/(r.height*.32);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}S.spinH=Math.round(x*20)/20;S.spinV=Math.round(y*20)/20;drawSpin();};
+const setSpin=e=>{const r=$('#spinBox').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.32),y=-(e.clientY-r.top-r.height/2)/(r.height*.32);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}S.spinH=Math.round(x*20)/20;S.spinV=Math.round(y*20)/20;drawSpin();updateAimVisuals();updateHUD();};
 $('#spinBox').addEventListener('pointerdown',e=>{spinDrag=true;$('#spinBox').setPointerCapture(e.pointerId);setSpin(e);});
 $('#spinBox').addEventListener('pointermove',e=>{if(spinDrag)setSpin(e);});
 $('#spinBox').addEventListener('pointerup',()=>spinDrag=false);
