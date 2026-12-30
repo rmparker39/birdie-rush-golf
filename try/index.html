@@ -559,7 +559,7 @@ for(const k in GOLFERS){const g=GOLFERS[k];g.clubs=CLUBS.map((c,i)=>g.extra[i]?{
    res: from rough and sand. lie = share of the lie's penalty that is left (distance, spin, run-out, chips), zone and miss as above */
 const BAGS={
   std:{n:'Standard',t:'',d:'No strengths, no weak spots.',ctl:1,zone:1,miss:1},
-  dist:{n:'Distance',t:'Distance',d:'Every full club goes 15% farther. Less control, and rough really hurts.',mul:1.15,ctl:1.5,pure:.2,zone:.85,miss:1.2,res:{only:'rough',lie:1.55,zone:.8,miss:1.3}},
+  dist:{n:'Distance',t:'Distance',d:'Every full club goes 10% farther. Less control, and rough really hurts.',mul:1.10,ctl:1.5,pure:.2,zone:.85,miss:1.2,res:{only:'rough',lie:1.55,zone:.8,miss:1.3}},
   bush:{n:'Bushwhacker',t:'Bush',d:'Rough and sand barely hurt you. Driver only goes 200, and every club is shorter.',top:200,ctl:1,zone:1,miss:1,res:{only:'',lie:.15,zone:1.25,miss:.7}}};
 const BAGGED={};
 for(const g in GOLFERS)for(const b in BAGS){const G=GOLFERS[g],B=BAGS[b],m=B.top?B.top/G.clubs[0].carry:B.mul||1,clubs=G.clubs.map(c=>c.putter||m===1?c:{...c,carry:Math.round(c.carry*m)});
