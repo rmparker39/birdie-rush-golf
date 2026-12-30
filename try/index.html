@@ -1445,7 +1445,7 @@ const giveLou=()=>{louOK=true;try{localStorage.setItem('birdie-try-louwon','1');
 const bagBtns=()=>Object.entries(BAGS).map(([k,b])=>`<button data-bag="${k}" aria-pressed="${k===(S.bag||'std')}">${b.n}<small>Driver ${BAGGED[S.golfer+k].clubs[0].carry}</small></button>`).join('');
 /* beat one golfer on Normal or Hard to win a club set and open the next one; Hard also wins a gold trophy */
 const LADDER=['pip','may','lou'],PRIZE={pip:'bush',may:'ctrl',lou:'dist'};
-const HOMEC={pip:'maple',may:'juniper',lou:'buccaneer'},homeN=g=>COURSES[HOMEC[g]].n;
+const HOMEC={pip:'pussycat',may:'juniper',lou:'buccaneer'},homeN=g=>COURSES[HOMEC[g]].n;
 const vsWon=(g,l)=>!!(store.get('birdie-try-h2hprz',{})||{})[l+'.'+g],vsBeat=g=>vsWon(g,'normal')||vsWon(g,'hard');
 const oppOpen=g=>{const i=LADDER.indexOf(g);return i<1||vsBeat(LADDER[i-1])||vsBeat(g);};
 const bagFrom=k=>LADDER.find(g=>PRIZE[g]===k),bagOpen=k=>!bagFrom(k)||vsBeat(bagFrom(k));
