@@ -574,7 +574,7 @@ let LV=LEVELS.casual,GREEN_K=18;
 const TR0={wind:1,apex:1,stop:1,rough:1,sand:1};
 const GOLFERS={
   pip:{n:'Pip',s:'PIP',d:'Driver 245. Steady at everything.',tr:TR0,ctl:1.64,pure:0,edge:1,extra:[0,0,0,0,0,0,0],zone:1,miss:1,off:[.78,.62],back:1,fol:1,turn:.16},
-  lou:{n:'Big Lou',s:'LOU',d:'Driver 265. Bombs it high, and rough barely slows him. Wild, and wind moves his ball more.',tr:{wind:1.12,apex:1.2,stop:.83,rough:.5,sand:1},ctl:3,pure:.65,edge:1,extra:[20,17,12,9,6,3,0],zone:.9,miss:1.15,off:[.98,.9],back:1.12,fol:1.2,turn:.3},
+  lou:{n:'Big Lou',s:'LOU',d:'Driver 265. Bombs it high, and rough barely slows him. Wild, and wind moves his ball more.',tr:{wind:1.12,apex:1.2,stop:.83,rough:.7,sand:1},ctl:3,pure:.65,edge:1,extra:[20,17,12,9,6,3,0],zone:.9,miss:1.15,off:[.98,.9],back:1.12,fol:1.2,turn:.3},
   // short: from 100 yards in. zone = wider green zone, lie = share of a bad lie's penalty that is left, miss = how bad a mishit gets
   may:{n:'Mama May',s:'MAY',d:'Driver 212. Low, straight and deadly from 100 yards in. Loves sand, not rough.',tr:{wind:.85,apex:.8,stop:1.12,rough:1.15,sand:.3},ctl:.81,pure:0,edge:.4,extra:[-33,-30,-26,-23,-20,-16,-12],zone:1.2,miss:.6,short:{zone:1.21,lie:.25,miss:.6},off:[.76,.62],back:.86,fol:.9,turn:.12}};
 for(const k in GOLFERS){const g=GOLFERS[k];g.clubs=CLUBS.map((c,i)=>g.extra[i]?{...c,carry:c.carry+g.extra[i]}:c);}
