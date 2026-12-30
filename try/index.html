@@ -1445,7 +1445,8 @@ const giveLou=()=>{louOK=true;try{localStorage.setItem('birdie-try-louwon','1');
 const bagBtns=()=>Object.entries(BAGS).map(([k,b])=>`<button data-bag="${k}" aria-pressed="${k===(S.bag||'std')}">${b.n}<small>Driver ${BAGGED[S.golfer+k].clubs[0].carry}</small></button>`).join('');
 /* beat one golfer on Normal or Hard to win a club set and open the next one; Hard also wins a gold trophy */
 const LADDER=['pip','may','lou'],PRIZE={pip:'bush',may:'ctrl',lou:'dist'};
-const vsWon=(g,l)=>!!((vsRec()[l+'.'+g]||[0])[0]),vsBeat=g=>vsWon(g,'normal')||vsWon(g,'hard');
+const HOMEC={pip:'maple',may:'juniper',lou:'buccaneer'},homeN=g=>COURSES[HOMEC[g]].n;
+const vsWon=(g,l)=>!!(store.get('birdie-try-h2hprz',{})||{})[l+'.'+g],vsBeat=g=>vsWon(g,'normal')||vsWon(g,'hard');
 const oppOpen=g=>{const i=LADDER.indexOf(g);return i<1||vsBeat(LADDER[i-1])||vsBeat(g);};
 const bagFrom=k=>LADDER.find(g=>PRIZE[g]===k),bagOpen=k=>!bagFrom(k)||vsBeat(bagFrom(k));
 function pickBag(k){if(!bagOpen(k))return;setBag(k);try{localStorage.setItem('birdie-try-bag',S.bag);}catch(e){}}
@@ -1672,7 +1673,7 @@ function showGolfers(back,msg=''){const bag=()=>S.bag||'std';gcAt=S.golfer;state
     for(const c of d.children)c.setAttribute('aria-pressed',c.dataset.gc===gcAt);document.querySelectorAll('[data-gd]').forEach(o=>o.classList.toggle('on',o.dataset.gd===gcAt));
     for(const k of GORD){d.querySelector(`[data-rt=${k}]`).innerHTML=rateRows(k,bag());d.querySelector(`[data-dy=${k}]`).textContent=`Driver ${BAGGED[k+bag()].clubs[0].carry}`;}
     $('.bag4').innerHTML=Object.entries(BAGS).map(([k,b])=>`<button data-bag="${k}" aria-pressed="${k===bag()}"${bagOpen(k)?'':' class="blk"'}>${bagOpen(k)?'':LOCK}${b.n}</button>`).join('');$('#bagMsg').textContent=BAGS[bag()].d;
-    document.querySelectorAll('.bag4 button').forEach(b=>b.onclick=()=>{const w=b.dataset.bag;if(!bagOpen(w)){$('#bagMsg').textContent=`Beat ${GOLFERS[bagFrom(w)].n} on Normal or Hard in Head-to-head to win the ${BAGS[w].n} clubs. ${BAGS[w].d}`;return;}pickBag(w);fill();document.querySelector(`.bag4 [data-bag=${bag()}]`).focus({preventScroll:true});});
+    document.querySelectorAll('.bag4 button').forEach(b=>b.onclick=()=>{const w=b.dataset.bag;if(!bagOpen(w)){$('#bagMsg').textContent=`Beat ${GOLFERS[bagFrom(w)].n} over 18 holes at ${homeN(bagFrom(w))} to win the ${BAGS[w].n} clubs. ${BAGS[w].d}`;return;}pickBag(w);fill();document.querySelector(`.bag4 [data-bag=${bag()}]`).focus({preventScroll:true});});
     const g=$('#gcGo');g.disabled=!open;g.querySelector('b').textContent=open?`Use ${GOLFERS[gcAt].n}`:'Locked';};
   const go=(k,sm)=>{gcAt=k;fill();to(k,sm);},settle=()=>{if(gcHold||!$('.gdeck'))return;const k=at();if(k!==gcAt){gcAt=k;fill();}};
   d.addEventListener('touchstart',()=>{gcHold=true;},{passive:true});for(const e of['touchend','touchcancel'])d.addEventListener(e,()=>{gcHold=false;clearTimeout(gcT);gcT=setTimeout(settle,160);},{passive:true});
@@ -2169,21 +2170,21 @@ function vsDone(n){const h=S.h;if(!h)return;vsPut();const q=h.sd[h.t];q.n=n;S.st
 function vsNextDone(){const[a,b]=S.h.sd;vsEnd(a.done&&b.done?Math.sign(b.n-a.n):a.done?1:-1);}
 function vsEnd(res){const h=S.h,[a,b]=h.sd;S.scores[S.pos]=a.done?a.n:null;h.os[S.pos]=b.done?b.n:null;h.r[S.pos]=res;h.ps=[a.ps,b.ps];if(res)h.hon=res>0?0:1;h.ai=null;h.fast=0;h.t=0;S.bag=h.me.bag;setGolfer(h.me.g,true);
   if(res>0)crowdJump=1.6;if(!vsOver())vsSave(S.pos+1);else{store.set(VS_KEY,null);const o=vsRec(),k=h.ai0+'.'+h.og,w=vsWin(),q=o[k]||[0,0,0],hadB=vsBeat(h.og),hadT=vsWon(h.og,'hard');q[w>0?0:w<0?1:2]++;o[k]=q;store.set(VS_REC,o);
-    const clubs=w>0&&h.ai0!=='easy'&&!hadB,cup=w>0&&h.ai0==='hard'&&!hadT;if(clubs||cup){const g=h.og;if(clubs){const nx=LADDER[LADDER.indexOf(g)+1];if(nx)store.set('birdie-try-h2hpick',{...vsPick(),og:nx});}showCard();popPrize(g,clubs,cup);return;}}showCard();}
+    const clubs=w>0&&h.pz&&!hadB,cup=w>0&&h.pz&&h.ai0==='hard'&&!hadT;if(w>0&&h.pz)store.set('birdie-try-h2hprz',{...store.get('birdie-try-h2hprz',{}),[k]:1});if(clubs||cup){const g=h.og;if(clubs){const nx=LADDER[LADDER.indexOf(g)+1];if(nx)store.set('birdie-try-h2hpick',{...vsPick(),og:nx});}showCard();popPrize(g,clubs,cup);return;}}showCard();}
 function popPrize(g,clubs,cup){const old=$('#pop');if(old)old.remove();const p=document.createElement('div'),b=BAGS[PRIZE[g]],nx=LADDER[LADDER.indexOf(g)+1],all=LADDER.every(x=>vsWon(x,'hard'));p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',clubs?'You won the '+b.n+' clubs':'You won a trophy');
   p.innerHTML=`<div class="panel"><div class="win prz"><div class="pza">${clubs?badge(b.n,1):''}${cup?trophy(g,1):''}</div><h2>${clubs?`You won the ${b.n} clubs!`:`You beat ${GOLFERS[g].n} on Hard!`}</h2>
     <p>${clubs?b.d:`That's a gold trophy. ${all?'You have all three!':'Find it on your stats page.'}`}</p>${clubs&&cup?`<p>And a gold trophy for beating ${GOLFERS[g].n} on Hard.</p>`:''}
-    ${clubs?`<p class="nx">${nx?`Next up: <b>${GOLFERS[nx].n}</b>, for the ${BAGS[PRIZE[nx]].n} clubs.`:'That\'s every club set. '+(all?'And all three trophies. Nobody left to beat.':cup?'Now go get the other trophies on Hard.':'Now try for the gold trophies on Hard.')}</p>`:''}
+    ${clubs?`<p class="nx">${nx?`Next up: <b>${GOLFERS[nx].n}</b> at ${homeN(nx)}, for the ${BAGS[PRIZE[nx]].n} clubs.`:'That\'s every club set. '+(all?'And all three trophies. Nobody left to beat.':cup?'Now go get the other trophies on Hard.':'Now try for the gold trophies on Hard.')}</p>`:''}
     <div class="actions">${clubs?'<button class="btn" id="pzUse">Use them now</button>':''}<button class="btn primary" id="popX">Nice!</button></div></div></div>`;
   document.body.appendChild(p);sfx('fan');const x=()=>p.remove();p.querySelector('#popX').onclick=x;const u=p.querySelector('#pzUse');if(u)u.onclick=()=>{pickBag(PRIZE[g]);if(S.h)S.h.me.bag=PRIZE[g];x();};p.querySelector('#popX').focus();}
 const vsOver=()=>!vsLeft()||S.h.mode==='match'&&Math.abs(vsUp())>vsLeft();
 const vsSum=a=>a.reduce((x,y)=>x+(y||0),0);
 const vsWin=()=>S.h.mode==='match'?Math.sign(vsUp()):Math.sign(vsSum(S.h.os)-vsSum(S.scores));
 // saved at the start of every hole, in its own slot
-function vsSave(i=S.pos){const h=S.h;store.set(VS_KEY,{c:S.course,k:S.round,l:S.level,g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og,i,s:S.scores.slice(0,i),os:h.os.slice(0,i),r:h.r.slice(0,i),ps:h.ps,hon:h.hon});}
+function vsSave(i=S.pos){const h=S.h;store.set(VS_KEY,{c:S.course,k:S.round,l:S.level,g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og,pz:h.pz?1:0,i,s:S.scores.slice(0,i),os:h.os.slice(0,i),r:h.r.slice(0,i),ps:h.ps,hon:h.hon});}
 function vsSaved(){const v=store.get(VS_KEY,null);if(!v||!COURSES[v.c]||!COURSES[v.c].rounds[v.k]||!GOLFERS[v.og]||!GOLFERS[v.g]||!AI[v.ai]||!LEVELS[v.l]||!Array.isArray(v.r)||!Array.isArray(v.s)||!Array.isArray(v.os)||!Array.isArray(v.ps)||!(v.i>=0&&v.i<COURSES[v.c].rounds[v.k].seq.length)||v.r.length!==v.i)return null;return v;}
 function vsStart(o){S.t=null;S.ev=null;S.rid='h2h';S.round=o.k;setLevel(o.l);const v=o.v,p=Math.round(RD().seq.length/9*6*LV.ps);S.scores=v?v.s.slice():[];
-  S.h={mode:o.mode,ai0:o.ai,og:o.og,me:{g:o.g,bag:o.y},os:v?v.os.slice():[],r:v?v.r.slice():[],ps:v?v.ps.slice():[p,p],hon:v?v.hon:1,t:0,fast:0,ai:null,sd:null};S.bag=o.y;setGolfer(o.g,true);startHole(v?v.i:0);}
+  S.h={pz:!!o.pz&&S.course===HOMEC[o.og]&&o.k==='full'&&o.ai!=='easy',mode:o.mode,ai0:o.ai,og:o.og,me:{g:o.g,bag:o.y},os:v?v.os.slice():[],r:v?v.r.slice():[],ps:v?v.ps.slice():[p,p],hon:v?v.hon:1,t:0,fast:0,ai:null,sd:null};S.bag=o.y;setGolfer(o.g,true);startHole(v?v.i:0);}
 // ---- the computer's brain: try the shot, see where it ends up, fix it
 function vsTry(q){const K={ball:S.ball.clone(),n:S.strokes,ps:S.ps,club:S.club,ty:S.shotType,aim:S.aimA,st:state,from:S.shotFrom.clone(),sv:S.spinV,pw:sw.pw,lip:S.lipIn,tr:trailCount},R=Math.random;
   SIM={end:''};S.club=q.club;S.shotType=q.ty;S.aimA=q.aim;sw.pw=clamp(q.pw,.01,1);Math.random=()=>.5;let out;
@@ -2224,33 +2225,36 @@ function vsCard(){state='card';$('#toast').innerHTML='';document.body.classList.
   const d=vsSum(S.scores)-vsSum(h.os),how=h.mode==='match'?(vsLeft()?`${Math.abs(u)} and ${vsLeft()}`:u?`${Math.abs(u)} up`:''):`${vsSum(S.scores)} to ${vsSum(h.os)}`;
   const t=over?(w>0?'You win!':w<0?`${oName()} wins`:h.mode==='match'?'Match halved':'Tied match'):res>0?'You win the hole':res<0?`${oName()} wins the hole`:'Hole halved';
   const q=vsRec()[h.ai0+'.'+h.og]||[0,0,0];
-  $('#scorecard').innerHTML=`<div class="panel"><h2>${t}</h2><div class="course">${over&&how?`<b class="vsh">${how}</b> · `:''}${h.mode==='match'?'Match play':'Stroke play'} · ${AI[h.ai0].n} ${oName()} · ${COURSE}, ${LV.n}</div>${nine(0)+(full?nine(9):'')}
+  $('#scorecard').innerHTML=`<div class="panel"><h2>${t}</h2><div class="course">${over&&how?`<b class="vsh">${how}</b> · `:''}${h.pz?'Prize match · ':''}${h.mode==='match'?'Match play':'Stroke play'} · ${AI[h.ai0].n} ${oName()} · ${COURSE}, ${LV.n}</div>${nine(0)+(full?nine(9):'')}
   <div class="tot"><span class="best">${over?`Your record against ${AI[h.ai0].n} ${oName()}: ${q[0]} won, ${q[1]} lost${q[2]?`, ${q[2]} tied`:''}`:vsLine()+` of ${n}`}</span></div>
   <div class="actions">${over?'<button class="btn" id="menuBtn">Menu</button>':'<button class="btn" id="againBtn">Save and go home</button>'}<button class="btn primary" id="cardBtn">${over?'Rematch':'Next hole'}</button></div></div>`;
   $('#scorecard').hidden=false;updateHUD();if(over&&w>0)sfx('fan');
-  $('#cardBtn').onclick=()=>{ensureAudio();if(!over){startHole(S.pos+1);return;}vsStart({c:S.course,k:S.round,l:S.level,g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og});};
+  $('#cardBtn').onclick=()=>{ensureAudio();if(!over){startHole(S.pos+1);return;}vsStart({c:S.course,k:S.round,l:S.level,g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og,pz:h.pz});};
   const m=$('#menuBtn')||$('#againBtn');m.onclick=()=>backdrop();$('#cardBtn').focus();}
 function vsHome(){const was=!$('#banner').hidden,box=$('#scorecard');$('#banner').hidden=true;
   box.innerHTML=`<div class="panel quit" role="dialog" aria-label="Leave this match"><h2>Leave this match?</h2><p>Your match is saved. When you come back, you start this hole over.</p><button class="bigPlay" id="qStay"><b>Keep playing</b></button><button class="btn" id="qHome">Save and go home</button><button class="btn" id="qEnd">Give up the match</button></div>`;box.hidden=false;
   $('#qStay').onclick=()=>{box.hidden=true;$('#banner').hidden=!was;};$('#qHome').onclick=()=>backdrop();$('#qEnd').onclick=()=>{const b=$('#qEnd');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to give up';return;}store.set(VS_KEY,null);const o=vsRec(),k=S.h.ai0+'.'+S.h.og,q=o[k]||[0,0,0];q[1]++;o[k]=q;store.set(VS_REC,o);backdrop();};$('#qStay').focus();}
 // ---- picking a match
-const prizeLine=P=>{const b=BAGS[PRIZE[P.og]].n,n=GOLFERS[P.og].n;return P.ai==='easy'?`Easy is for practice.${vsBeat(P.og)?'':` Beat ${n} on Normal or Hard to win the ${b} clubs.`}`:!vsBeat(P.og)?`Win and you get the <b>${b} clubs</b>${P.ai==='hard'?' and a <b>gold trophy</b>':''}.`:P.ai==='hard'&&!vsWon(P.og,'hard')?`Win and you get ${n}'s <b>gold trophy</b>.`:P.ai==='hard'?`You have ${n}'s clubs and gold trophy.`:`You've won the ${b} clubs.${vsWon(P.og,'hard')?'':' Beat '+n+' on Hard for a gold trophy.'}`;};
-const vsPick=()=>{const o=store.get('birdie-try-h2hpick',{})||{};return{og:GOLFERS[o.og]&&oppOpen(o.og)?o.og:'pip',ai:AI[o.ai]?o.ai:'easy',mode:o.mode==='stroke'?'stroke':'match'};};
-function showVs(){const P=vsPick(),v=vsSaved(),open=courseOpen(WANT),hk=wantHoles(),C=COURSES[WANT],q=vsRec()[P.ai+'.'+P.og],set=(k,x)=>{store.set('birdie-try-h2hpick',{...P,[k]:x});showVs();const b=$(`.vsp [data-${k}="${x}"]`);if(b)b.focus({preventScroll:true});};
+const prizeUp=P=>P.ai!=='easy'&&(!vsBeat(P.og)||P.ai==='hard'&&!vsWon(P.og,'hard'));   // is there anything left to win from this golfer at this level?
+const prizeLine=P=>{const b=BAGS[PRIZE[P.og]].n,n=GOLFERS[P.og].n,w=!vsBeat(P.og),what=w?`<b>${b} clubs</b>${P.ai==='hard'?' and a <b>gold trophy</b>':''}`:`<b>gold trophy</b>`;
+  return P.ai==='easy'?`Easy is for practice.${w?` Beat ${n} on Normal or Hard to win the ${b} clubs.`:''}`:!prizeUp(P)?(P.ai==='hard'?`You have ${n}'s clubs and gold trophy.`:`You've won the ${b} clubs.${vsWon(P.og,'hard')?'':` Beat ${n} on Hard for a gold trophy.`}`):P.fun?`Just for fun. No prize on this one.`:`Win 18 holes on ${n}'s home course and you get the ${what}.`;};
+const vsPick=()=>{const o=store.get('birdie-try-h2hpick',{})||{};return{og:GOLFERS[o.og]&&oppOpen(o.og)?o.og:'pip',ai:AI[o.ai]?o.ai:'easy',mode:o.mode==='stroke'?'stroke':'match',fun:o.fun==='1'?'1':''};};
+function showVs(){const P=vsPick(),v=vsSaved(),up=prizeUp(P),pz=up&&!P.fun,cid=pz?HOMEC[P.og]:WANT,open=courseOpen(cid),hk=pz?'full':wantHoles(),C=COURSES[cid],q=vsRec()[P.ai+'.'+P.og],set=(k,x)=>{store.set('birdie-try-h2hpick',{...P,[k]:x});showVs();const b=$(`.vsp [data-${k}="${x}"]`);if(b)b.focus({preventScroll:true});};
   const seg=(a,l,on)=>l.map(([k,n])=>`<button data-${a}="${k}" aria-pressed="${k===on}">${n}</button>`).join('');
   state='menu';document.body.classList.add('menu');$('#banner').hidden=true;const box=$('#scorecard');box.hidden=false;
-  box.innerHTML=`<div class="panel pick vsp"><div class="body"><div class="top"><h1>Head-to-head</h1><button class="btn" id="vsBack">Back</button></div><p class="vsd">Take turns with a computer golfer, shot by shot. Farthest from the hole hits first.</p>
+  box.innerHTML=`<div class="panel pick vsp"><div class="body"><div class="top"><h1>Head-to-head</h1><button class="btn" id="vsBack">Back</button></div>${up?'':'<p class="vsd">Take turns with a computer golfer, shot by shot. Farthest from the hole hits first.</p>'}
     ${v?`<button class="resume" id="vsRes"><b>Keep playing your match</b><span>${AI[v.ai].n} ${GOLFERS[v.og].n} · ${COURSES[v.c].n} · Hole ${v.i+1} of ${COURSES[v.c].rounds[v.k].seq.length}</span></button>`:''}
     <h3>Opponent</h3><div class="levels golfers" role="group" aria-label="Opponent">${LADDER.map(k=>{const o=oppOpen(k);return`<button data-og="${k}" aria-pressed="${k===P.og}"${o?'':' class="locked"'}><i>${FACES[k]}</i><span>${o?'':LOCK}${GOLFERS[k].n}</span></button>`;}).join('')}</div><p class="vsd pzl" id="pzl" aria-live="polite">${prizeLine(P)}</p>
+    ${up?`<div class="levels two" role="group" aria-label="What you're playing for">${seg('fun',[['','Play for the prize'],['1','Just for fun']],P.fun)}</div>`:''}
     <h3>How good</h3><div class="levels" role="group" aria-label="How good the computer is">${seg('ai',Object.entries(AI).map(([k,o])=>[k,o.n]),P.ai)}</div><p class="vsd">${AI[P.ai].d}${q?` Your record: ${q[0]} won, ${q[1]} lost${q[2]?`, ${q[2]} tied`:''}.`:''}</p>
     <h3>Format</h3><div class="levels two" role="group" aria-label="Format">${seg('mode',[['match','Match play'],['stroke','Stroke play']],P.mode)}</div><p class="vsd">${P.mode==='match'?'Win the most holes.':'Fewest total strokes wins.'}</p>
     <h3>You</h3>${bagLine()}<div class="lvd" id="loadMsg" aria-live="polite"></div></div>
     <div class="foot"><button class="bigPlay" id="vsGo"${open?'':' disabled'}><b>${v?'NEW MATCH':'START'}</b><span>${C.n} · ${C.rounds[hk].n} · ${LV.n}</span></button></div></div>`;
-  for(const a of['og','ai','mode'])document.querySelectorAll(`.vsp [data-${a}]`).forEach(b=>b.onclick=()=>{const g=b.dataset[a];if(a==='og'&&!oppOpen(g)){const q=LADDER[LADDER.indexOf(g)-1];$('#pzl').textContent=`Beat ${GOLFERS[q].n} on Normal or Hard to play ${GOLFERS[g].n}.`;return;}set(a,g);});
+  for(const a of['og','ai','mode','fun'])document.querySelectorAll(`.vsp [data-${a}]`).forEach(b=>b.onclick=()=>{const g=b.dataset[a];if(a==='og'&&!oppOpen(g)){const q=LADDER[LADDER.indexOf(g)-1];$('#pzl').textContent=`Beat ${GOLFERS[q].n} over 18 holes at ${homeN(q)} to play ${GOLFERS[g].n}.`;return;}set(a,g);});
   $('#gfBtn').onclick=()=>showGolfers(showVs);$('#vsBack').onclick=showMenu;
   const go=(c,run,b)=>{ensureAudio();b.disabled=true;loadCourse(c,()=>{if(state!=='menu'||!$('.vsp'))return;run();},()=>{b.disabled=false;$('#loadMsg').textContent=`${COURSES[c].n} didn't load. Check your connection.`;});};
-  $('#vsGo').onclick=e=>go(WANT,()=>{setCourse(WANT);vsStart({k:hk,l:S.level,g:S.golfer,y:S.bag||'std',mode:P.mode,ai:P.ai,og:P.og});},e.currentTarget);
-  if(v)$('#vsRes').onclick=e=>go(v.c,()=>{setCourse(v.c);vsStart({k:v.k,l:v.l,g:v.g,y:v.y,mode:v.mode,ai:v.ai,og:v.og,v});},e.currentTarget);}
+  $('#vsGo').onclick=e=>go(cid,()=>{setCourse(cid);vsStart({pz,k:hk,l:S.level,g:S.golfer,y:S.bag||'std',mode:P.mode,ai:P.ai,og:P.og});},e.currentTarget);
+  if(v)$('#vsRes').onclick=e=>go(v.c,()=>{setCourse(v.c);vsStart({k:v.k,l:v.l,g:v.g,y:v.y,mode:v.mode,ai:v.ai,og:v.og,pz:v.pz,v});},e.currentTarget);}
 
 /* ---------------- Input ---------------- */
 let drag=null;
