@@ -347,6 +347,7 @@ button:disabled{cursor:default}
 .pick .row{margin-top:4px}.pick .resume{padding:5px 12px;margin-top:5px}.pick .evs{margin:4px 0}.pick .levels.crs{margin-top:3px}.pick h3{margin-top:4px!important}.pick .row h3{margin-top:0!important}.pick .evs button{padding-block:6px}.pick .top .btn{padding:6px 10px}.pick .lows{padding-block:4px}.pick .levels.hol button{font-size:15px!important}.pick .levels.hol:has(button:nth-child(4)) button{font-size:13px!important;white-space:nowrap;letter-spacing:-.02em}}
 @media (min-height:701px) and (max-height:760px){.pick .row{margin-top:5px}}
 @media (max-width:350px){.pick .row{grid-template-columns:70px minmax(0,1fr)}.golfers button span,.pick .row .golfers button span{font-size:11.5px}.golfers small{font-size:8.5px}}
+.bags{grid-template-columns:repeat(3,minmax(0,1fr))}.bags button,.pick .row .bags button{font-size:12px;letter-spacing:-.02em;line-height:1.15;padding:4px 2px}.bags small{display:block;font-family:var(--ui);font-size:10.5px;font-weight:600;color:var(--muted);margin-top:1px}.bags button[aria-pressed=true] small{color:inherit}.ev .bags{margin-top:6px}
 .golfers .locked small{white-space:nowrap;letter-spacing:-.01em}
 .pick #gfMsg{margin:5px 0 0;font-size:13px;color:var(--gold)}.pick #gfMsg:empty{display:none}
 .pick .row .levels{margin-top:0}
@@ -554,7 +555,16 @@ const GOLFERS={
   // short: from 100 yards in. zone = wider green zone, lie = share of a bad lie's penalty that is left, miss = how bad a mishit gets
   may:{n:'Mama May',s:'MAY',d:'Driver 212. Deadly accurate, best from 100 yards in.',ctl:.81,pure:0,edge:.4,extra:[-33,-30,-26,-23,-20,-16,-12],zone:1.2,miss:.6,short:{zone:1.21,lie:.25,miss:.6},off:[.76,.62],back:.86,fol:.9,turn:.12}};
 for(const k in GOLFERS){const g=GOLFERS[k];g.clubs=CLUBS.map((c,i)=>g.extra[i]?{...c,carry:c.carry+g.extra[i]}:c);}
-let GF=GOLFERS.pip;
+/* mul: every full club times this. top: driver goes exactly this far and the rest scale with it. ctl: drift, zone: green zone on full shots, miss: how bad a mishit gets.
+   res: from rough and sand. lie = share of the lie's penalty that is left (distance, spin, run-out, chips), zone and miss as above */
+const BAGS={
+  std:{n:'Standard',t:'',d:'No strengths, no weak spots.',ctl:1,zone:1,miss:1},
+  dist:{n:'Distance',t:'Distance',d:'Every full club goes 15% farther. Shots drift more and the green zone is smaller.',mul:1.15,ctl:1.5,zone:.85,miss:1.2},
+  bush:{n:'Bushwhacker',t:'Bush',d:'Rough and sand barely hurt you. Driver only goes 200, and every club is shorter.',top:200,ctl:1,zone:1,miss:1,res:{lie:.15,zone:1.25,miss:.7}}};
+const BAGGED={};
+for(const g in GOLFERS)for(const b in BAGS){const G=GOLFERS[g],B=BAGS[b],m=B.top?B.top/G.clubs[0].carry:B.mul||1,clubs=G.clubs.map(c=>c.putter||m===1?c:{...c,carry:Math.round(c.carry*m)});
+  BAGGED[g+b]={...G,clubs,extra:G.extra.map((_,i)=>clubs[i].carry-CLUBS[i].carry),ctl:G.ctl*B.ctl,bag:B,tag:G.n+(B.t?' · '+B.t:'')};}
+let GF=BAGGED.pipstd;
 const GRAB = [.25,.245,.173,.182,.195,.145,.09];  // driver to sand wedge
 const SURF = {
   tee:    {name:'Tee',     lie:1,   rest:.22, fric:.32, roll:7},
@@ -818,7 +828,8 @@ RIGS.may=(function buildMay(){
 const FACES={pip:`<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><circle cx="24" cy="30" r="15" fill="#f2c29b"/><path d="M8 26 A16 16 0 0 1 40 26 Z" fill="#ffc93c"/><path d="M10 26 H44 Q40 30 26 29 Z" fill="#0f2747"/><circle cx="24" cy="11" r="2.4" fill="#0f2747"/><ellipse cx="19" cy="32" rx="1.8" ry="2.4" fill="#1b1b24"/><ellipse cx="29" cy="32" rx="1.8" ry="2.4" fill="#1b1b24"/><ellipse cx="15" cy="37" rx="2.6" ry="1.4" fill="#ff9c8a"/><ellipse cx="33" cy="37" rx="2.6" ry="1.4" fill="#ff9c8a"/></svg>`,
 may:`<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><path d="M7 48 Q8 41 24 41 T41 48 Z" fill="#8f7bd6"/><g fill="#e4e6ee"><circle cx="24" cy="5.5" r="4.6"/><circle cx="15" cy="12" r="5.5"/><circle cx="24" cy="10.5" r="6"/><circle cx="33" cy="12" r="5.5"/></g><g fill="#cfd3df"><circle cx="9" cy="20" r="5"/><circle cx="39" cy="20" r="5"/><circle cx="8" cy="28" r="5"/><circle cx="40" cy="28" r="5"/><circle cx="10.5" cy="35" r="4.4"/><circle cx="37.5" cy="35" r="4.4"/></g><ellipse cx="24" cy="29" rx="14.5" ry="14" fill="#f0c3a4"/><path d="M9.5 23 Q10 14.5 24 14.5 Q38 14.5 38.5 23 Z" fill="#fff4e6"/><path d="M8 22.5 Q24 16.5 40 22.5 Q37 26 24 24.5 Q11 26 8 22.5 Z" fill="#ff7d6b"/><g fill="#fff" fill-opacity=".45" stroke="#c23b57" stroke-width="1.8"><circle cx="18" cy="30" r="5.2"/><circle cx="30" cy="30" r="5.2"/></g><path d="M23 29.6 H25" stroke="#c23b57" stroke-width="1.8"/><ellipse cx="18" cy="30.2" rx="1.6" ry="2.1" fill="#1b1b24"/><ellipse cx="30" cy="30.2" rx="1.6" ry="2.1" fill="#1b1b24"/><path d="M20 38 Q24 41 28 38" fill="none" stroke="#c8505f" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 lou:`<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><path d="M4 48 Q6 40 24 40 T44 48 Z" fill="#a8323a"/><path d="M12 42 V48 M36 42 V48" stroke="#f0b43c" stroke-width="3"/><ellipse cx="24" cy="29" rx="15" ry="14.5" fill="#e9ae85"/><path d="M6 21 Q7 7 25 7 Q42 7 42 21 Z" fill="#e9dfc6"/><path d="M7 20 H42 Q40 25 25 24 Q10 25 7 20 Z" fill="#c4b48f"/><path d="M15 25.5 l5 1 M33 25.5 l-5 1" stroke="#5b4636" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="18.5" cy="29.5" rx="1.7" ry="2.2" fill="#1b1b24"/><ellipse cx="29.5" cy="29.5" rx="1.7" ry="2.2" fill="#1b1b24"/><ellipse cx="24" cy="32.5" rx="3.4" ry="2.8" fill="#dc8f6e"/><path d="M24 35.5 Q18 34.5 14 37.5 Q11 39 10 35.5 Q9.5 41.5 15.5 41 Q21 40.8 24 38 Q27 40.8 32.5 41 Q38.5 41.5 38 35.5 Q37 39 34 37.5 Q30 34.5 24 35.5 Z" fill="#5b4636"/></svg>`};
-function setGolfer(k,mid){const id=GOLFERS[k]&&(mid||golferOpen(k))?k:'pip';S.golfer=id;GF=GOLFERS[id];rig=RIGS[id];for(const q in RIGS)golfer.remove(RIGS[q].g);golfer.add(rig.g);$('#face').innerHTML=FACES[id];$('#who').textContent=GF.n;}
+function setGolfer(k,mid){const id=GOLFERS[k]&&(mid||golferOpen(k))?k:'pip';S.golfer=id;GF=BAGGED[id+(BAGS[S.bag]?S.bag:'std')];rig=RIGS[id];for(const q in RIGS)golfer.remove(RIGS[q].g);golfer.add(rig.g);$('#face').innerHTML=FACES[id];$('#who').textContent=GF.tag;}
+function setBag(b){S.bag=BAGS[b]?b:'std';setGolfer(S.golfer,true);}
 const anim={mode:'address',a:0,from:0,t:0,jump:0};
 
 /* ---------------- Shared geometry for scenery ---------------- */
@@ -1185,23 +1196,24 @@ let introT=0;
 const pinV=()=>new V3(hole.pin[0],H(...hole.pin),hole.pin[1]);
 const club=()=>GF.clubs[S.club];
 const isPutt=()=>!!club().putter;
+const rescue=()=>GF.bag.res&&!isPutt()&&(S.lie==='rough'||S.lie==='sand')?GF.bag.res:null;   // Bushwhacker clubs in trouble
 const touch=()=>GF.short&&!isPutt()&&(isChip()||pinDist()<=100)?GF.short:null;
 const backSpin=()=>isPutt()?0:Math.max(0,-S.spinV);
 const LOFT=[.08,.12,.295,.445,.6,.82,1],GRIP={ROUGH:.3,'DEEP ROUGH':.12,BURIED:0,BUNKER:.4,PLUGGED:0,ICE:.5};
-const spinGrip=()=>(isChip()?1:LOFT[S.club]||0)*(S.sit&&GRIP[S.sit[3]]!=null?GRIP[S.sit[3]]:1);   // how much backspin this club can put on from this lie
-const spinCost=()=>S.lie==='rough'||S.lie==='sand'||S.lie==='ice'?backSpin():0;   // free from a clean lie
+const spinGrip=()=>(isChip()?1:LOFT[S.club]||0)*(S.sit&&GRIP[S.sit[3]]!=null?1-(1-GRIP[S.sit[3]])*(rescue()?rescue().lie:1):1);   // how much backspin this club can put on from this lie
+const spinCost=()=>S.lie==='rough'||S.lie==='sand'||S.lie==='ice'?backSpin()*(rescue()?rescue().lie:1):0;   // free from a clean lie
 const spinCarry=()=>isChip()?1:1-.08*spinCost();
 function spinInfo(){const el=$('#spinInfo');if(!el)return;const g=spinGrip(),b=backSpin();el.innerHTML=`Backspin from here: <b>${g>=.75?'strong':g>=.45?'some':g>=.18?'a little':'almost none'}</b><br>${b>0&&!spinCost()?'No cost from a clean lie. A better strike spins more.':b>0?`Green zone ${Math.round(b*35)}% smaller${isChip()?'':`, ${Math.max(1,Math.round(b*8))}% shorter`}. Miss it and the spin is gone.`:'Clean lies and lofted clubs spin the most.'}`;}
-const speedCfg=()=>{const c=isPutt()?SPEED.putt:SPEED[S.shotType];return{up:c.up,ret:c.ret,zone:c.zone*LV.zone*(isPutt()?1:GF.zone*(touch()?touch().zone:1))*(isChip()?chipLie().zone:1)*(1-.35*spinCost())};};
+const speedCfg=()=>{const c=isPutt()?SPEED.putt:SPEED[S.shotType];return{up:c.up,ret:c.ret,zone:c.zone*LV.zone*(isPutt()?1:GF.zone*(touch()?touch().zone:1))*(isPutt()||isChip()?1:GF.bag.zone)*(rescue()?rescue().zone:1)*(isChip()?chipLie().zone:1)*(1-.35*spinCost())};};
 // How the ball is sitting: [chance, low, high, name]. The range shows on screen; the exact result is rolled at impact.
 const LIES={rough:[[.5,.80,.90,'ROUGH'],[.32,.70,.84,'DEEP ROUGH'],[.18,.55,.75,'BURIED']],sand:[[.65,.75,.85,'BUNKER'],[.35,.55,.75,'PLUGGED']],fringe:[[1,.92,.97,'FRINGE']],ice:[[1,.82,.95,'ICE']]};
 const inWoods=()=>S.lie==='rough'&&hole.trees.filter(t=>Math.hypot(t.x-S.ball.x,t.z-S.ball.z)<14).length>=2;
 function rollLie(){const L=LIES[S.lie],fx=S.fix;S.sit=null;S.fix=null;if(!L)return;if(fx!=null&&fx>=0){S.sit=L[fx]||L[0];return;}let r=Math.random();for(const q of L){S.sit=q;if((r-=q[0])<0)break;}if(S.sit[3]==='BURIED'&&inWoods())S.sit=L[1];}
-function lieSpan(){if(isPutt()||!S.sit)return[1,1];const k=S.lie==='sand'&&club().id!=='SW'?.2:0;const m=touch()?touch().lie:1;return[1-(1-S.sit[1]+k)*m,1-(1-S.sit[2]+k)*m];}
+function lieSpan(){if(isPutt()||!S.sit)return[1,1];const k=S.lie==='sand'&&club().id!=='SW'?.2:0;const m=(touch()?touch().lie:1)*(rescue()?rescue().lie:1);return[1-(1-S.sit[1]+k)*m,1-(1-S.sit[2]+k)*m];}
 function lieFactor(){const[a,b]=lieSpan();return(a+b)/2;}
 function lieRange(){const[a,b]=lieSpan();return a===b?'100%':Math.round(a*100)+'~'+Math.round(b*100)+'%';}
 const isChip=()=>(S.shotType==='chip'||S.shotType==='flop')&&!isPutt();
-const chipLie=()=>{const q=S.sit&&CHIP.lie[S.sit[3]]||CLEAN,m=GF.short;if(!m||q===CLEAN)return q;const f=v=>1+(v-1)*m.lie;return{run:f(q.run),zone:f(q.zone),miss:f(q.miss),sand:q.sand};};
+const chipLie=()=>{const q=S.sit&&CHIP.lie[S.sit[3]]||CLEAN,m=(GF.short?GF.short.lie:1)*(rescue()?rescue().lie:1);if(m===1||q===CLEAN)return q;const f=v=>1+(v-1)*m;return{run:f(q.run),zone:f(q.zone),miss:f(q.miss),sand:q.sand};};
 const chipFly=()=>{const k=CHIP.kind[S.shotType].fly;return chipLie().sand?Math.max(k,.78):k;};
 // short chips get a shorter bar, like short putts do
 const fitChip=()=>{S.cf=pinDist()*1.12/lieFactor()<=15?15:35;};
@@ -1398,6 +1410,8 @@ const lockNote=k=>k==='may'?`${Math.min(MAY_NEED,dailies().length)} of ${MAY_NEE
 const lockMsg=k=>k==='may'?`Finish ${MAY_NEED} daily tournaments to unlock Mama May. Any score counts. You have ${dailies().length}.`:'Win a daily or weekly tournament to unlock Big Lou.';
 const golferBtns=sel=>['pip','may','lou'].map(k=>{const lock=!golferOpen(k);return`<button data-gf="${k}" aria-pressed="${k===sel}"${lock?' class="locked"':''}><i>${FACES[k]}</i><span>${GOLFERS[k].n}${lock?`<small>${lockNote(k)}</small>`:''}</span></button>`;}).join('');
 const giveLou=()=>{louOK=true;try{localStorage.setItem('birdie-try-louwon','1');}catch(e){}};
+const bagBtns=()=>Object.entries(BAGS).map(([k,b])=>`<button data-bag="${k}" aria-pressed="${k===(S.bag||'std')}">${b.n}<small>Driver ${BAGGED[S.golfer+k].clubs[0].carry}</small></button>`).join('');
+function pickBag(k){setBag(k);try{localStorage.setItem('birdie-try-bag',S.bag);}catch(e){}}
 function pickGolfer(k){setGolfer(k);try{localStorage.setItem('birdie-try-golfer',S.golfer);}catch(e){}}
 const SAVE='birdie-try-round',RD=()=>CR.rounds[S.round];
 const saveKey=()=>S.ev?evSlot(S.ev.k):SAVE;
@@ -1415,7 +1429,7 @@ function loadCourse(id,done,fail){const C=COURSES[id];if(C.holes){done();return;
 const ownSave=()=>{const o=savedRound();return !!o&&o.r===S.rid;};
 function saveShot(done){if(S.t||state==='menu'||!S.pos&&!S.strokes)return;const o=savedRound();if(!S.pos&&!done&&o&&o.r!==S.rid)return;
   const f=v=>Math.round(v*100)/100,L=LIES[S.lie];
-  saveRound({r:S.rid,g:S.golfer,c:S.course,k:S.round,l:S.level,i:S.pos,s:S.scores.slice(0,S.pos),p:S.ps,h:{n:S.strokes,b:[f(S.ball.x),f(S.ball.z)],q:L?Math.max(0,L.indexOf(S.sit)):0,pin:hole.pin,w:[S.windMph,f(S.wind.x),f(S.wind.z)],...(done?{done}:{})}});}
+  saveRound({r:S.rid,g:S.golfer,y:S.bag||'std',c:S.course,k:S.round,l:S.level,i:S.pos,s:S.scores.slice(0,S.pos),p:S.ps,h:{n:S.strokes,b:[f(S.ball.x),f(S.ball.z)],q:L?Math.max(0,L.indexOf(S.sit)):0,pin:hole.pin,w:[S.windMph,f(S.wind.x),f(S.wind.z)],...(done?{done}:{})}});}
 function goodShot(h){const n=v=>typeof v==='number'&&isFinite(v);return h&&Array.isArray(h.b)&&h.b.every(n)&&Array.isArray(h.pin)&&h.pin.every(n)&&Array.isArray(h.w)&&h.w.every(n)&&h.n>=0&&h.n<20?h:null;}
 // closing the game with the ball moving: play the shot out at once and save where it ends up
 function finishShot(){if(S.t||state!=='flight')return;let n=0;while(state==='flight'&&n++<60000)stepBall(1/240);if(state==='settle'){S.lie=surfaceAt(S.ball.x,S.ball.z);if(S.lie==='ob'||S.lie==='water')S.lie='rough';if(S.strokes>=10&&!S.pen)saveDone(10);else{rollLie();S.fix=LIES[S.lie]?LIES[S.lie].indexOf(S.sit):null;saveShot();}}}
@@ -1470,7 +1484,7 @@ function pickCourse(id,then){if(COURSES[id].holes){setCourse(id);then();return;}
   const m=$('#loadMsg');if(m)m.textContent=`Loading ${COURSES[id].n}…`;
   loadCourse(id,()=>{setCourse(id);then();},()=>{const m=$('#loadMsg');if(m)m.textContent=`${COURSES[id].n} didn't load. Check your connection and tap it again.`;});}
 function startRound(k){S.t=null;S.ev=null;setGolfer(S.golfer);S.rid='2-'+Math.random().toString(36).slice(2,10);S.round=k;S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);startHole(0);}
-function resumeRound(v){S.t=null;S.ev=null;S.rid=v.r||Math.random().toString(36).slice(2,10);pickCourse(v.c,()=>{setLevel(v.l);setGolfer(v.g||'pip',true);S.round=v.k;S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}});}
+function resumeRound(v){S.t=null;S.ev=null;S.rid=v.r||Math.random().toString(36).slice(2,10);pickCourse(v.c,()=>{setLevel(v.l);S.bag=v.y||'std';setGolfer(v.g||'pip',true);S.round=v.k;S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}});}
 let ST_LV='all';
 const vs=n=>n===0?'E':(n>0?'+':'')+n,vs1=n=>Math.abs(n)<.05?'E':(n>0?'+':'')+n.toFixed(1);
 function showStats(){
@@ -1495,7 +1509,7 @@ function showStats(){
   $('#stBack').onclick=$('#stTop').onclick=()=>showMenu();document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const y=$('#scorecard').scrollTop;ST_LV=b.dataset.st;showStats();$('#scorecard').scrollTop=y;$(`[data-st=${ST_LV}]`).focus({preventScroll:true});});
 }
 function showMenu(){
-  state='menu';document.body.classList.add('menu');{let k='pip';try{k=localStorage.getItem('birdie-try-golfer')||k;}catch(e){}setGolfer(k);}
+  state='menu';document.body.classList.add('menu');{let k='pip';try{k=localStorage.getItem('birdie-try-golfer')||k;S.bag=localStorage.getItem('birdie-try-bag')||'std';}catch(e){}setGolfer(k);}
   $('#banner').hidden=true;$('#toast').innerHTML='';const box=$('#scorecard');box.hidden=false;pickScreen(box);
 }
 // the opening screen: swipe to a course, pick holes, level and golfer, then PLAY
@@ -1529,13 +1543,15 @@ function pickFill(){
   $('#pk').innerHTML=`<button class="lows" id="boardBtn" aria-label="Leaderboard, see all scores"><span class="lh"><b>Leaderboard</b><em>${C.rounds[hk].n}, ${LV.n}</em><u>See all</u></span><ol id="podium"></ol></button>
     <div class="row"><h3>Holes</h3><div class="levels hol" role="group" aria-label="Holes">${seg('hk',Object.entries(C.rounds),hk,(k,o)=>{const b=best(o);return`<small>${b?'Best '+vs(b-PARS[WANT][k]):'Par '+PARS[WANT][k]}</small>`;})}</div></div>
     <div class="row"><h3>Level</h3><div class="levels" role="group" aria-label="Difficulty">${seg('lv',Object.entries(LEVELS),S.level)}</div></div>
-    <div class="row"><h3>Golfer</h3><div class="levels golfers" role="group" aria-label="Golfer">${golferBtns(S.golfer)}</div></div><p id="gfMsg" aria-live="polite"></p>`;
+    <div class="row"><h3>Golfer</h3><div class="levels golfers" role="group" aria-label="Golfer">${golferBtns(S.golfer)}</div></div>
+    <div class="row"><h3>Clubs</h3><div class="levels bags" role="group" aria-label="Clubs">${bagBtns()}</div></div><p id="gfMsg" aria-live="polite"></p>`;
   $('#pf').innerHTML=`${v?`<button class="resume" data-go="resume"><b>Keep playing</b><span>${COURSES[v.c].n}<br>Hole ${v.i+1} of ${COURSES[v.c].rounds[v.k].seq.length}${v.h&&v.h.n&&!v.h.done?`, shot ${v.h.n+1}`:''}</span></button>`:''}<button class="bigPlay" id="playBtn"><b>${open?(v?'NEW ROUND':'PLAY'):'TRY IT'}</b><span>${open?`${C.n}${v?'<br>':' · '}${C.rounds[hk].n} · ${LV.n}${v?'':' · '+GF.n}`:'Locked for players: '+nLeft()}</span></button>`;$('#pf').classList.toggle('two',!!v);
   $('#loadMsg').textContent='';loadLows();$('#playBtn').onclick=playNew;$('#boardBtn').onclick=()=>showBoards(WANT,wantHoles());
   if(v)$('[data-go=resume]').onclick=()=>play({c:v.c,run:()=>{setWant(v.c);setHoles(v.k);resumeRound(v);}},'PLAY');
   const each=(a,f)=>document.querySelectorAll(`#pk [data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a])),again=q=>{pickFill();const b=$(q);if(b)b.focus({preventScroll:true});};
   each('hk',k=>{setHoles(k);again(`[data-hk=${k}]`);});
   each('lv',k=>{setLevel(k);again(`[data-lv=${k}]`);});
+  each('bag',k=>{pickBag(k);again(`[data-bag=${k}]`);$('#gfMsg').textContent=GF.bag.d;$('#gfMsg').scrollIntoView({block:'nearest'});});
   each('gf',k=>{if(!golferOpen(k)){$('#gfMsg').textContent=lockMsg(k);$('#gfMsg').scrollIntoView({block:'nearest'});return;}pickGolfer(k);again(`[data-gf=${k}]`);$('#gfMsg').textContent=GF.d;$('#gfMsg').scrollIntoView({block:'nearest'});});
 }
 /* ---------------- Daily and weekly tournaments ----------------
@@ -1579,11 +1595,12 @@ function showEvent(k,msg=''){
     ${courseOpen(e.c)?'':`<p class="evr evn"><b>Try ${COURSES[e.c].n} ${e.k==="week"?"this week":"today"}.</b> It's locked the rest of the time. ${FAN[e.c]?fanHow(e.c):`Yours so far: ${nLeft(e.c)}.`}</p>`}
     ${d?`<div class="evd"><span>Your score</span><b>${toPar(d.total,d.par)}</b><span>${d.total} strokes. That was your one try. ${louUnlocked()?'':`If you're in first when it ends, you unlock Big Lou. `}The next one starts in ${evLeft(e.left)}.</span>${k==='day'&&!mayUnlocked()?`<span class="mayp"><i>${FACES.may}</i>${dailies().length} of ${MAY_NEED} dailies toward Mama May</span>`:''}</div>`
     :`<p class="evr">${v?`You're on hole ${v.i+1} of ${R.seq.length}. Your round is saved, but it has to be finished before time runs out.`:'<b>You get one try.</b> Everyone plays the same pins and wind. You can stop and come back, but you can\'t start over.'+(louUnlocked()?'':' <b>Win it to unlock Big Lou.</b>')}</p>
-    ${v?'':`<div class="levels golfers" role="group" aria-label="Golfer">${golferBtns(g)}</div>`}
+    ${v?'':`<div class="levels golfers" role="group" aria-label="Golfer">${golferBtns(g)}</div><div class="levels bags" role="group" aria-label="Clubs">${bagBtns()}</div>`}
     <div class="lvd" id="loadMsg" aria-live="polite">${esc(msg)}</div><button class="bigPlay" id="evGo"><b>${v?'CONTINUE':'START'}</b></button>`}
     <h3>Leaderboard</h3><ol class="board full" aria-live="polite"><li class="wait">Loading…</li></ol><p class="evp" id="evPrev" hidden></p><div class="actions"><button class="btn${d?' primary':''}" id="evBack">Back</button></div></div>`);
   setTimeout(checkWins,700);$('#evBack').onclick=()=>{evReq++;showMenu();};
-  document.querySelectorAll('.ev [data-gf]').forEach(b=>b.onclick=()=>{if(!golferOpen(b.dataset.gf)){$('#loadMsg').textContent=lockMsg(b.dataset.gf);return;}pickGolfer(b.dataset.gf);$('#loadMsg').textContent=GF.d;document.querySelectorAll('.ev [data-gf]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+  const bagTap=()=>document.querySelectorAll('.ev [data-bag]').forEach(b=>b.onclick=()=>{pickBag(b.dataset.bag);$('#loadMsg').textContent=GF.bag.d;$('.ev .bags').innerHTML=bagBtns();bagTap();});bagTap();
+  document.querySelectorAll('.ev [data-gf]').forEach(b=>b.onclick=()=>{if(!golferOpen(b.dataset.gf)){$('#loadMsg').textContent=lockMsg(b.dataset.gf);return;}pickGolfer(b.dataset.gf);$('#loadMsg').textContent=GF.d;document.querySelectorAll('.ev [data-gf]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('.ev .bags').innerHTML=bagBtns();bagTap();});
   if($('#evGo'))$('#evGo').onclick=()=>{ensureAudio();const go=()=>evPlay(k,e.id);if(onlineName())go();else{askName(go);$('#nmOk').textContent='Start';$('#nmNo').textContent='Back';}};
   const live=()=>n===evReq&&$('.ev .board');
   (async()=>{try{await flushScores();}catch(x){}
@@ -1594,12 +1611,12 @@ function showEvent(k,msg=''){
 function evPlay(k,id){const b=$('#evGo'),e=evNow(k);if(e.id!==id){showEvent(k,'That one just ended. This is the new one.');return;}if(b){b.disabled=true;b.querySelector('b').textContent='Loading…';}
   loadCourse(e.c,()=>{if(state!=='menu'||!$('.ev'))return;if(evDoneRec(e)){showEvent(k);return;}const v=evSaved(e),want=WANT,lv=S.level;setCourse(e.c);setWant(want);
     S.t=null;S.ev=e;S.evLv=lv;setLevel(e.l);try{localStorage.setItem('birdie-try-level',lv);}catch(x){}S.round=e.h;
-    if(v){S.rid=v.r;setGolfer(v.g||'pip',true);S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}}
+    if(v){S.rid=v.r;S.bag=v.y||'std';setGolfer(v.g||'pip',true);S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}}
     else{S.rid='2-'+Math.random().toString(36).slice(2,10);S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);saveRound(null);startHole(0);}
   },()=>{const m=$('#loadMsg');if(m)m.textContent=`${COURSES[e.c].n} didn't load. Check your connection.`;const q=$('#evGo');if(q){q.disabled=false;q.querySelector('b').textContent='Try again';}});}
 // the score is queued the moment the last card shows, so closing the game can't lose it
 function evRecord(total){const e=S.ev,o=store.get('birdie-try-events',{});if(o[e.k]&&o[e.k].id===e.id)return;o[e.k]={id:e.id,total,par:PARS[e.c][e.h]};store.set('birdie-try-events',o);const w=store.get('birdie-try-evwait',[]);w.push([e.k,e.n]);if(e.k==='day'){const l=dailies();if(!l.includes(e.n)){l.push(e.n);store.set('birdie-try-dailies',l);}}store.set('birdie-try-evwait',w.slice(-40));
-  queueScore({b:e.b,name:'',total,par:PARS[e.c][e.h],holes:S.scores.slice(),golfer:GF.n});}
+  queueScore({b:e.b,name:'',total,par:PARS[e.c][e.h],holes:S.scores.slice(),golfer:GF.tag});}
 let winBusy=false;
 async function checkWins(){if(winBusy||state!=='menu'||$('#pop'))return;if(store.get('birdie-try-news','')!==NEWS){const old=playedBefore();store.set('birdie-try-news',NEWS);if(old){popNews();return;}}
   for(const k in FAN_FROM)if(fanOpen(k)&&!store.get('birdie-try-seen-'+k,0)){store.set('birdie-try-seen-'+k,1);popFan(k);return;}
@@ -1754,7 +1771,7 @@ function askName(done){const p=document.createElement('div');p.id='pop';p.setAtt
   p.innerHTML=`<div class="panel tour"><h2>Join the leaderboard</h2><label for="nm">Name or nickname. Everyone who plays can see it.</label><input id="nm" maxlength="20" autocomplete="nickname"><div class="actions"><button class="btn" id="nmNo">Not now</button><button class="btn primary" id="nmOk">Post my score</button></div></div>`;document.body.appendChild(p);$('#nm').focus();
   const ok=()=>{const v=$('#nm').value.replace(/\s+/g,' ').trim().slice(0,20);if(!v){$('#nm').focus();return;}store.set('birdie-try-name',v);p.remove();done&&done();};
   $('#nmOk').onclick=ok;$('#nm').onkeydown=e=>{if(e.key==='Enter')ok();};$('#nmNo').onclick=()=>p.remove();}
-function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('2-')){later(.6,()=>toast('','Started on the old version, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n} · ${LV.n}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.n});
+function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('2-')){later(.6,()=>toast('','Started on the old version, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n} · ${LV.n}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.tag});
   const go=()=>popBoard(b,title,total);onlineName()?go():askName(go);}
 let boardReq=0;
 async function showBoards(c=S.course,k,l=S.level){
@@ -1771,7 +1788,7 @@ function importOld(){const m=/^#from-([A-Za-z0-9_-]+)$/.exec(location.hash);if(!
 
 function startHole(i,keep){   // i = position in the round
   S.pos=i;S.holeIdx=RD().seq[i];hole=HOLES[S.holeIdx];const rnd=S.ev?holeRnd('ev-'+S.ev.id,i):S.t?holeRnd(S.t.code,i):Math.random;if(S.ev)hole.lastPin=null;
-  if(S.t){S.t.s=S.scores.slice(0,i);S.t.p=S.ps;S.t.open=1;saveTour();}else if(i&&!keep)saveRound({r:S.rid,g:S.golfer,c:S.course,k:S.round,l:S.level,i,s:S.scores.slice(0,i),p:S.ps});placePin(hole,rnd);if(keep&&inPoly(hole.greenP,...keep.pin)){hole.pin=hole.lastPin=keep.pin.slice();hole.spine=hole.route=[hole.tee,...hole.aims,hole.pin];}buildHole(hole);
+  if(S.t){S.t.s=S.scores.slice(0,i);S.t.p=S.ps;S.t.open=1;saveTour();}else if(i&&!keep)saveRound({r:S.rid,g:S.golfer,y:S.bag||'std',c:S.course,k:S.round,l:S.level,i,s:S.scores.slice(0,i),p:S.ps});placePin(hole,rnd);if(keep&&inPoly(hole.greenP,...keep.pin)){hole.pin=hole.lastPin=keep.pin.slice();hole.spine=hole.route=[hole.tee,...hole.aims,hole.pin];}buildHole(hole);
   S.strokes=0;S.ball.set(hole.tee[0],0,hole.tee[1]+1);S.lie='tee';S.view=false;
   const a=rnd()*Math.PI*2;S.windMph=Math.round(LV.wind[0]+rnd()*(LV.wind[1]-LV.wind[0]));S.wind.set(Math.sin(a)*S.windMph,0,Math.cos(a)*S.windMph);
   S.fix=null;S.pen=false;if(keep){S.strokes=keep.n;S.ball.set(keep.b[0],0,keep.b[1]);S.fix=keep.q;S.windMph=keep.w[0];S.wind.set(keep.w[1],0,keep.w[2]);}
@@ -1832,7 +1849,7 @@ function strike(e){
   if(label||lieMsg)toast(label,why||lieMsg,cls);
   const full=!putt&&!isChip();if(full&&ae<=z){ang*=GF.edge;curve*=GF.edge;}
   // misses grow with the club: full size for the driver, half for the sand wedge, a bit less for chips
-  const missK=putt?1:isChip()?.45:clamp(.5+.5*(club().carry-86)/159,.5,1)*(Math.abs(e)>z?LV.miss*GF.miss*(touch()?touch().miss:1):1);ang*=missK;if(full)ang+=(Math.random()+Math.random()-1)*drift()*(perfect?GF.pure:1);if(!putt)ang+=stTurn(st.side)*.6;
+  const missK=putt?1:isChip()?.45:clamp(.5+.5*(club().carry-86)/159,.5,1)*(Math.abs(e)>z?LV.miss*GF.miss*GF.bag.miss*(rescue()?rescue().miss:1)*(touch()?touch().miss:1):1);ang*=missK;if(full)ang+=(Math.random()+Math.random()-1)*drift()*(perfect?GF.pure:1);if(!putt)ang+=stTurn(st.side)*.6;
   // short game: the timing changes the contact, not the direction
   const cs=isChip()?{t:1,run:1,apex:1}:null;
   if(cs){const q=e/z,L=chipLie(),t=Math.min(1,Math.max(0,(ae-z)/.07)),bad=L.miss*Math.sqrt(LV.miss)*CHIP.kind[S.shotType].miss*(touch()?touch().miss:1);ang=0;curve=0;mult=1;label='';cls='';let sub='';
@@ -1857,7 +1874,7 @@ function strike(e){
     B.acc.copy(r).multiplyScalar(S.spinH*3+(curve*missK+stTurn(st.side)*.36)*.0392*carry/(T*T)).addScaledVector(S.wind,WIND_K*(isChip()?CHIP.wind:1));
     const bite=backSpin()*spinGrip()*(.35+.65*Math.min(1,sw.pw))*(perfect?1:ae<=z?.87:.1);B.eff=Math.max(0,S.spinV)-bite-c.spin*.45-Math.min(0,st.up)*1.5;B.rollMul=c.roll*(1+.6*clamp(B.eff,-.6,1));B.chip=isChip();if(B.chip){B.rollMul=1;B.eff=0;B.hop=chipHop();}
     // how much speed survives the first bounce on a green: long clubs run, wedges grab; backspin bites hardest on wedges
-    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:0);B.hot=B.firm=0;if(!isChip()){B.firm=LV.firm;B.hot=S.lie==='rough'?LV.hot*({ROUGH:.65,'DEEP ROUGH':.85}[S.sit&&S.sit[3]]||1):0;B.keep+=B.firm*(.065+B.keep*.35);B.keep+=(Math.max(.40,B.keep)-B.keep)*B.hot;B.eff*=1-.8*B.hot;B.keep-=bite*.24;}B.rolling=false;
+    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:0);B.hot=B.firm=0;if(!isChip()){B.firm=LV.firm;B.hot=S.lie==='rough'?LV.hot*({ROUGH:.65,'DEEP ROUGH':.85}[S.sit&&S.sit[3]]||1)*(rescue()?rescue().lie:1):0;B.keep+=B.firm*(.065+B.keep*.35);B.keep+=(Math.max(.40,B.keep)-B.keep)*B.hot;B.eff*=1-.8*B.hot;B.keep-=bite*.24;}B.rolling=false;
     sfx(sw.pw<.05?'whiff':'hit');
   }
   buzz(20);
@@ -2053,7 +2070,7 @@ addEventListener('keydown',e=>{
 function cycleClub(dir){const list=allowedClubs();let i=list.indexOf(S.club);if(i<0)i=0;S.club=list[(i+dir+list.length)%list.length];if(S.club===CHIP.club&&chipOK()){S.shotType='chip';fitChip();}else if(isPutt()||S.shotType==='chip'||S.shotType==='flop')S.shotType='normal';placeGolfer();updateAimVisuals();updateHUD();}
 $('#clubPrev').onclick=()=>cycleClub(-1);$('#clubNext').onclick=()=>cycleClub(1);
 $('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||state!=='aim')return;S.shotType=b.dataset.t;if(S.shotType==='chip'||S.shotType==='flop'){S.club=CHIP.club;fitChip();}newTip();placeGolfer();updateAimVisuals();updateHUD();});
-const saveAt=i=>saveRound({r:S.rid,g:S.golfer,c:S.course,k:S.round,l:S.level,i,s:S.scores.slice(0,i),p:S.ps});
+const saveAt=i=>saveRound({r:S.rid,g:S.golfer,y:S.bag||'std',c:S.course,k:S.round,l:S.level,i,s:S.scores.slice(0,i),p:S.ps});
 function askHome(){if(state!=='aim'&&state!=='intro')return;closeSpin();const was=!$('#banner').hidden,i=!S.t&&ownSave()||S.t&&S.pos,box=$('#scorecard'),home=()=>{const t=S.t;backdrop();if(t)showTour();};$('#banner').hidden=true;
   box.innerHTML=`<div class="panel quit" role="dialog" aria-label="Leave this round"><h2>Leave this round?</h2><p>${S.t?'Finished holes are saved.':i?'Your round is saved. When you come back, you pick up on this exact shot.'+(S.ev?` You have ${evLeft(evNow(S.ev.k).left)} left to finish it.`:''):S.strokes?"You still have an older round saved, so this one won't be kept until you finish the first hole.":"You haven't hit a shot yet, so there's nothing to save."}</p>
     <button class="bigPlay" id="qStay"><b>Keep playing</b></button><button class="btn" id="qHome">${i?'Save and go home':'Go home'}</button>${i&&!S.t&&!S.ev?'<button class="btn" id="qEnd">Quit and erase this round</button>':''}</div>`;box.hidden=false;
