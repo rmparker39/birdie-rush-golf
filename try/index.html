@@ -551,7 +551,7 @@ let LV=LEVELS.casual,GREEN_K=18;
 // drive/iron/wedge = extra carry, zone = green zone width, miss = how far bad hits stray
 const GOLFERS={
   pip:{n:'Pip',s:'PIP',d:'Driver 245. Solid control, no weak spots.',ctl:1.64,pure:0,edge:1,extra:[0,0,0,0,0,0,0],zone:1,miss:1,off:[.78,.62],back:1,fol:1,turn:.16},
-  lou:{n:'Big Lou',s:'LOU',d:'Driver 265. Huge distance, wild control.',ctl:3,pure:.35,edge:1,extra:[20,17,12,9,6,3,0],zone:1,miss:1,off:[.98,.9],back:1.12,fol:1.2,turn:.3},
+  lou:{n:'Big Lou',s:'LOU',d:'Driver 265. Huge distance, wild control.',ctl:3,pure:.65,edge:1,extra:[20,17,12,9,6,3,0],zone:1,miss:1,off:[.98,.9],back:1.12,fol:1.2,turn:.3},
   // short: from 100 yards in. zone = wider green zone, lie = share of a bad lie's penalty that is left, miss = how bad a mishit gets
   may:{n:'Mama May',s:'MAY',d:'Driver 212. Deadly accurate, best from 100 yards in.',ctl:.81,pure:0,edge:.4,extra:[-33,-30,-26,-23,-20,-16,-12],zone:1.2,miss:.6,short:{zone:1.21,lie:.25,miss:.6},off:[.76,.62],back:.86,fol:.9,turn:.12}};
 for(const k in GOLFERS){const g=GOLFERS[k];g.clubs=CLUBS.map((c,i)=>g.extra[i]?{...c,carry:c.carry+g.extra[i]}:c);}
@@ -559,11 +559,12 @@ for(const k in GOLFERS){const g=GOLFERS[k];g.clubs=CLUBS.map((c,i)=>g.extra[i]?{
    res: from rough and sand. lie = share of the lie's penalty that is left (distance, spin, run-out, chips), zone and miss as above */
 const BAGS={
   std:{n:'Standard',t:'',d:'No strengths, no weak spots.',ctl:1,zone:1,miss:1},
-  dist:{n:'Distance',t:'Distance',d:'Every full club goes 15% farther. Shots drift more and the green zone is smaller.',mul:1.15,ctl:1.5,zone:.85,miss:1.2},
-  bush:{n:'Bushwhacker',t:'Bush',d:'Rough and sand barely hurt you. Driver only goes 200, and every club is shorter.',top:200,ctl:1,zone:1,miss:1,res:{lie:.15,zone:1.25,miss:.7}}};
+  dist:{n:'Distance',t:'Distance',d:'Every full club goes 15% farther. Less control, and rough really hurts.',mul:1.15,ctl:1.5,pure:.2,zone:.85,miss:1.2,res:{only:'rough',lie:1.55,zone:.8,miss:1.3}},
+  bush:{n:'Bushwhacker',t:'Bush',d:'Rough and sand barely hurt you. Driver only goes 200, and every club is shorter.',top:200,ctl:1,zone:1,miss:1,res:{only:'',lie:.15,zone:1.25,miss:.7}}};
 const BAGGED={};
 for(const g in GOLFERS)for(const b in BAGS){const G=GOLFERS[g],B=BAGS[b],m=B.top?B.top/G.clubs[0].carry:B.mul||1,clubs=G.clubs.map(c=>c.putter||m===1?c:{...c,carry:Math.round(c.carry*m)});
-  BAGGED[g+b]={...G,clubs,extra:G.extra.map((_,i)=>clubs[i].carry-CLUBS[i].carry),ctl:G.ctl*B.ctl,bag:B,tag:G.n+(B.t?' · '+B.t:'')};}
+  BAGGED[g+b]={...G,clubs,extra:G.extra.map((_,i)=>clubs[i].carry-CLUBS[i].carry),ctl:G.ctl*B.ctl,pure:G.pure+(B.pure||0),   // even a perfect tap drifts some with Distance clubs
+  bag:B,tag:G.n+(B.t?' · '+B.t:'')};}
 let GF=BAGGED.pipstd;
 const GRAB = [.25,.245,.173,.182,.195,.145,.09];  // driver to sand wedge
 const SURF = {
@@ -1196,12 +1197,12 @@ let introT=0;
 const pinV=()=>new V3(hole.pin[0],H(...hole.pin),hole.pin[1]);
 const club=()=>GF.clubs[S.club];
 const isPutt=()=>!!club().putter;
-const rescue=()=>GF.bag.res&&!isPutt()&&(S.lie==='rough'||S.lie==='sand')?GF.bag.res:null;   // Bushwhacker clubs in trouble
+const rescue=()=>GF.bag.res&&!isPutt()&&(S.lie==='rough'||S.lie==='sand'&&!GF.bag.res.only)&&!(GF.bag.res.only&&isChip())?GF.bag.res:null;   // Bushwhacker helps in rough and sand; Distance clubs are worse on full shots from rough
 const touch=()=>GF.short&&!isPutt()&&(isChip()||pinDist()<=100)?GF.short:null;
 const backSpin=()=>isPutt()?0:Math.max(0,-S.spinV);
 const LOFT=[.08,.12,.295,.445,.6,.82,1],GRIP={ROUGH:.3,'DEEP ROUGH':.12,BURIED:0,BUNKER:.4,PLUGGED:0,ICE:.5};
-const spinGrip=()=>(isChip()?1:LOFT[S.club]||0)*(S.sit&&GRIP[S.sit[3]]!=null?1-(1-GRIP[S.sit[3]])*(rescue()?rescue().lie:1):1);   // how much backspin this club can put on from this lie
-const spinCost=()=>S.lie==='rough'||S.lie==='sand'||S.lie==='ice'?backSpin()*(rescue()?rescue().lie:1):0;   // free from a clean lie
+const spinGrip=()=>(isChip()?1:LOFT[S.club]||0)*(S.sit&&GRIP[S.sit[3]]!=null?Math.max(0,1-(1-GRIP[S.sit[3]])*(rescue()?rescue().lie:1)):1);   // how much backspin this club can put on from this lie
+const spinCost=()=>S.lie==='rough'||S.lie==='sand'||S.lie==='ice'?backSpin()*Math.min(1,rescue()?rescue().lie:1):0;   // free from a clean lie
 const spinCarry=()=>isChip()?1:1-.08*spinCost();
 function spinInfo(){const el=$('#spinInfo');if(!el)return;const g=spinGrip(),b=backSpin();el.innerHTML=`Backspin from here: <b>${g>=.75?'strong':g>=.45?'some':g>=.18?'a little':'almost none'}</b><br>${b>0&&!spinCost()?'No cost from a clean lie. A better strike spins more.':b>0?`Green zone ${Math.round(b*35)}% smaller${isChip()?'':`, ${Math.max(1,Math.round(b*8))}% shorter`}. Miss it and the spin is gone.`:'Clean lies and lofted clubs spin the most.'}`;}
 const speedCfg=()=>{const c=isPutt()?SPEED.putt:SPEED[S.shotType];return{up:c.up,ret:c.ret,zone:c.zone*LV.zone*(isPutt()?1:GF.zone*(touch()?touch().zone:1))*(isPutt()||isChip()?1:GF.bag.zone)*(rescue()?rescue().zone:1)*(isChip()?chipLie().zone:1)*(1-.35*spinCost())};};
@@ -1874,7 +1875,7 @@ function strike(e){
     B.acc.copy(r).multiplyScalar(S.spinH*3+(curve*missK+stTurn(st.side)*.36)*.0392*carry/(T*T)).addScaledVector(S.wind,WIND_K*(isChip()?CHIP.wind:1));
     const bite=backSpin()*spinGrip()*(.35+.65*Math.min(1,sw.pw))*(perfect?1:ae<=z?.87:.1);B.eff=Math.max(0,S.spinV)-bite-c.spin*.45-Math.min(0,st.up)*1.5;B.rollMul=c.roll*(1+.6*clamp(B.eff,-.6,1));B.chip=isChip();if(B.chip){B.rollMul=1;B.eff=0;B.hop=chipHop();}
     // how much speed survives the first bounce on a green: long clubs run, wedges grab; backspin bites hardest on wedges
-    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:0);B.hot=B.firm=0;if(!isChip()){B.firm=LV.firm;B.hot=S.lie==='rough'?LV.hot*({ROUGH:.65,'DEEP ROUGH':.85}[S.sit&&S.sit[3]]||1)*(rescue()?rescue().lie:1):0;B.keep+=B.firm*(.065+B.keep*.35);B.keep+=(Math.max(.40,B.keep)-B.keep)*B.hot;B.eff*=1-.8*B.hot;B.keep-=bite*.24;}B.rolling=false;
+    const grab=isChip()?.27:GRAB[S.club];B.keep=grab+(S.spinV>0?S.spinV*.45*grab:0);B.hot=B.firm=0;if(!isChip()){B.firm=LV.firm;B.hot=S.lie==='rough'?LV.hot*({ROUGH:.65,'DEEP ROUGH':.85}[S.sit&&S.sit[3]]||1)*(rescue()?rescue().lie:1):0;B.hot=Math.min(1,B.hot);B.keep+=B.firm*(.065+B.keep*.35);B.keep+=(Math.max(.40,B.keep)-B.keep)*B.hot;B.eff*=1-.8*B.hot;B.keep-=bite*.24;}B.rolling=false;
     sfx(sw.pw<.05?'whiff':'hit');
   }
   buzz(20);
