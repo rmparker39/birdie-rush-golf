@@ -1402,8 +1402,9 @@ $('#tourSkip').onclick=()=>{$('#tour').hidden=true;$('#coachX').onclick();update
 addEventListener('resize',()=>{if(tourOpen())tourShow(tourI);});
 const newTip=()=>{S.tip=undefined;S.live=false;};
 const setTips=on=>{TIPS=on?{on:1}:{off:1};newTip();saveTips();};
-function updateSwingBtn(){coach();const b=$('#swing'),w=!mine()&&state!=='intro'&&state!=='menu'&&state!=='card';document.body.classList.toggle('watch',w);if(w){b.classList.remove('live');b.textContent=S.h.fast?'FAST':'SPEED UP';b.setAttribute('aria-disabled',false);return;}b.classList.toggle('live',state==='power'||state==='return');b.textContent=state==='power'?'POWER':state==='return'?'IMPACT':'SWING';b.setAttribute('aria-disabled',!(state==='aim'||state==='power'||state==='return'||state==='intro'));}
-let toastTimer=0,SIM=null;
+function updateSwingBtn(){coach();const b=$('#swing'),w=mine()?rolling():state!=='intro'&&state!=='menu'&&state!=='card';document.body.classList.toggle('watch',w);if(w){b.classList.remove('live');b.textContent=(mine()?pFast:S.h.fast)?'FAST':'SPEED UP';b.setAttribute('aria-disabled',false);return;}b.classList.toggle('live',state==='power'||state==='return');b.textContent=state==='power'?'POWER':state==='return'?'IMPACT':'SWING';b.setAttribute('aria-disabled',!(state==='aim'||state==='power'||state==='return'||state==='intro'));}
+let toastTimer=0,SIM=null,pFast=0,hitAt=0,fastEnd=0,stepLeft=0;
+const rolling=()=>state==='flight'||state==='settle'||state==='holed';   // your ball is away, nothing left to tap
 const mine=()=>!S.h||S.h.t===0;
 function toast(big,small='',cls=''){if(SIM)return;const t=$('#toast');t.innerHTML=(big?`<div class="big pop ${cls}">${big}</div>`:'')+(small?`<div class="small">${small}</div>`:'');toastTimer=2.2;}
 
@@ -1906,7 +1907,9 @@ function updateAimVisuals(){
 function tap(){if(tourOpen())return;
   ensureAudio();
   if(!mine()&&state!=='intro'){if(!S.h.fast){S.h.fast=1;updateSwingBtn();}return;}
+  if(rolling()){if(!pFast&&performance.now()-hitAt>350){pFast=1;updateSwingBtn();}return;}   // a double tap on impact doesn't count
   if(state==='intro'){userStart();return;}
+  if(state==='aim'&&(pFast||performance.now()-fastEnd<450))return;   // still tapping as the ball stops: don't start the next swing
   if(state==='aim'){closeSpin();S.view=false;state='power';sw.t0=performance.now();sw.v=0;sfx('tick');buzz(8);$('#hint').hidden=true;updateHUD();return;}
   if(state==='power'&&isPutt()){sw.pw=clamp(sw.v,0,1);sfx('tick');strike(0);return;}
   if(state==='power'){sw.pw=clamp(sw.v,0,1);state='return';sw.t1=performance.now();sfx('tick');buzz(8);updateSwingBtn();return;}
@@ -1934,7 +1937,7 @@ function strike(e){
     else if(e>0){cs.t=Math.max(.25,1-(.28+.32*t)*bad);label='FAT!';cls='bad';sub='Tapped too early. Came up short.';}
     else{cs.run=1+(.7+.9*t)*bad;cs.apex=.4;label='THIN!';cls='bad';sub='Tapped too late. Ran long.';}
     if(S.shotType==='flop'&&label==='NICE CHIP!')label='NICE FLOP!';ang=(Math.random()-.5)*(ae<=z?1:5)+stTurn(st.side)*.6;if(label||lieMsg)toast(label,sub||lieMsg,cls);}
-  if(!SIM&&mine())tipDone();S.strokes++;state='flight';S.shotFrom.copy(S.ball);
+  if(!SIM&&mine())tipDone();S.strokes++;state='flight';if(!SIM){pFast=stepLeft=0;hitAt=performance.now();}S.shotFrom.copy(S.ball);
   const d=aimDir(S.aimA),r=rightOf(d),ar=ang*Math.PI/180;
   const dir=d.clone().multiplyScalar(Math.cos(ar)).addScaledVector(r,Math.sin(ar));
   B.p.copy(S.ball);B.bounces=0;B.treeCD=0;B.rim=null;B.cupSeen=false;S.lipIn=false;B.leaf=null;B.air=0;B.rt=0;B.putt=putt;B.woods=!putt&&inWoods();B.dir.copy(d);
@@ -2140,7 +2143,7 @@ const ball2=ball.clone();ball2.material=ball.material.clone();ball2.material.col
 function vsBall(){const h=S.h,o=h&&h.sd&&h.sd[h.t?0:1];ball2.visible=!!o&&!o.done&&o.n>0&&state!=='menu'&&state!=='card'&&state!=='intro';if(ball2.visible){ball2.position.set(o.x,H(o.x,o.z)+.11,o.z);ball2.scale.setScalar(Math.max(1,camera.position.distanceTo(ball2.position)/26));}}
 // ---- who hits, and handing over
 function vsPut(){const q=S.h.sd[S.h.t];q.x=S.ball.x;q.z=S.ball.z;q.n=S.strokes;q.ps=S.ps;}
-function vsTake(t){const h=S.h,q=h.sd[t];h.t=t;h.ai=null;if(!t)h.fast=0;S.bag=t?'std':h.me.bag;setGolfer(t?h.og:h.me.g,true);S.ball.set(q.x,0,q.z);S.strokes=q.n;S.ps=q.ps;S.fix=null;S.pen=false;anim.jump=0;}
+function vsTake(t){const h=S.h,q=h.sd[t];if(h.fast&&!t)fastEnd=performance.now();h.t=t;h.ai=null;if(!t)h.fast=0;S.bag=t?'std':h.me.bag;setGolfer(t?h.og:h.me.g,true);S.ball.set(q.x,0,q.z);S.strokes=q.n;S.ps=q.ps;S.fix=null;S.pen=false;anim.jump=0;}
 function vsTee(){const h=S.h,mk=ps=>({x:hole.tee[0],z:hole.tee[1]+1,n:0,ps,done:0});h.sd=[mk(h.ps[0]),mk(h.ps[1])];vsSave();vsTake(h.hon);}
 function vsNext(){const h=S.h;if(!h)return;vsPut();const[a,b]=h.sd;
   // match play: stop once the hole can't be saved
@@ -2349,7 +2352,7 @@ function clearChase(){const a=camPos,b=B.p,L=Math.hypot(b.x-a.x,b.z-a.z)||1;for(
   if(u>-.35&&u<1-1.5/L){const c=clamp(u,0,1),q=Math.hypot(t.x-a.x-(b.x-a.x)*c,t.z-a.z-(b.z-a.z)*c);hid=q<.32*t.h+.6&&t.y+t.h>a.y+(b.y-a.y)*c-1;}
   if(hid!==t.hid){t.hid=hid;t.set.forEach(o=>{o.setMatrixAt(t.i,hid?NONE:t.m);o.instanceMatrix.needsUpdate=true;});}}}
 function frame(now){
-  const dt=clamp((now-last)/1000,0,.05)*(S.h&&S.h.t&&S.h.fast?4:1);last=now;clock+=dt;
+  const dt=clamp((now-last)/1000,0,.05)*(pFast||S.h&&S.h.t&&S.h.fast?4:1);last=now;clock+=dt;if(pFast&&!rolling()){pFast=0;fastEnd=now;updateSwingBtn();}
   for(let i=timers.length-1;i>=0;i--){timers[i].t-=dt;if(timers[i].t<=0){const f=timers[i].fn;timers.splice(i,1);f();}}
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('#toast').innerHTML='';}
 
@@ -2360,7 +2363,7 @@ function frame(now){
   if(state==='return'&&mine()){sw.v=sw.pw-(now-sw.t1)/1000/speedCfg().ret*1.12;if(sw.v<=-.12){sw.v=-.12;strike(-.12);}}
   meterDyn();
 
-  if(state==='flight'){let acc=dt;const h=1/240;while(acc>1e-6&&state==='flight'){const st=Math.min(h,acc);stepBall(st);acc-=st;}}
+  if(state==='flight'){const h=1/240;stepLeft+=dt;while(stepLeft>=h-1e-9&&state==='flight'){stepBall(h);stepLeft-=h;}}
 
   // golfer animation
   const putt=isPutt(),full=!putt&&!isChip(),back=putt?.65:isChip()?1.4:2.5*GF.back,fol=putt?.55:isChip()?1.1:2.4*GF.fol;
