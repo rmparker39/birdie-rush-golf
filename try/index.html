@@ -2382,25 +2382,50 @@ function celStart(lv,big,small,end){const c=CELS[lv];Object.assign(CEL,{on:true,
   CEL.ry=golfer.rotation.y;document.body.classList.add('cel');$('#toast').innerHTML='';toastTimer=0;let e=$('#cel');if(!e){e=document.createElement('div');e.id='cel';document.body.appendChild(e);}
   e.className='l'+lv;e.style.setProperty('--n',Math.max(6,...big.split(' ').map(w=>w.length)));e.innerHTML=`${lv>2?'<i class="ray"></i>':''}${lv>3?'<i class="fl"></i>':''}<div class="bx"><div class="ct" role="status" aria-label="${big}">${big.split(' ').map(w=>`<span class="cw">${[...w].map(ch=>`<b style="--i:0">${ch}</b>`).join('')}</span>`).join(' ')}</div><div class="cs">${small}</div></div>`;let i=0;e.querySelectorAll('.ct b').forEach(b=>b.style.setProperty('--i',i++));
   const p=tmpP.set(hole.pin[0],H(...hole.pin)+.2,hole.pin[1]);throwBits(p,Math.min(150,c.bits*.5|0),3.2+lv*.5,7+lv*1.3,lv>1?[...GOLD,...CONF]:CONF,1);sfx('cel'+lv);buzz(lv>3?[60,40,60,40,60,40,220]:lv>1?[40,40,40,40,120]:[30,40,70]);updateSwingBtn();}
-function celEnd(){if(!CEL.on)return;CEL.on=false;if(CEL.phase==='man')hemi.intensity=CEL.hi;const e=CEL.end;CEL.end=null;document.body.classList.remove('cel');const q=$('#cel');if(q)q.innerHTML='';golfer.rotation.set(0,CEL.ry,0);golfer.scale.setScalar(1);golfer.position.y=golfer.userData.y;crowdJump=Math.min(crowdJump,.6);
+function celEnd(){if(!CEL.on)return;CEL.on=false;celArmsOff();if(CEL.phase==='man')hemi.intensity=CEL.hi;const e=CEL.end;CEL.end=null;document.body.classList.remove('cel');const q=$('#cel');if(q)q.innerHTML='';golfer.rotation.set(0,CEL.ry,0);golfer.scale.setScalar(1);golfer.position.y=golfer.userData.y;crowdJump=Math.min(crowdJump,.6);
   if(CEL.phase!=='grn'){camPos.set(hole.pin[0]+9,H(...hole.pin)+6,hole.pin[1]-11);camLook.copy(pinV());}CH.on=false;fastEnd=performance.now();updateSwingBtn();e();}
 function celSkip(){if(CEL.on&&performance.now()-CEL.at>700)celEnd();}
+/* two bones a side, solved from where the hand should be, so the arm always joins up */
+const ARMS={pip:{x:.25,y:.45,z:0,l:.29,a:.082,b:.07,h:.095,sl:'#20a39b',fa:'#20a39b',cf:'#ffffff',hd:'#ffffff',st:'#c9d3de',ch:'#2b3440',cl:.66,hs:[.2,.08,.1]},
+  lou:{x:.43,y:.7,z:.0,l:.34,a:.125,b:.095,h:.125,sl:'#a8323a',fa:'#e9ae85',cf:'#8a2630',hd:'#f5efe0',st:'#c9d3de',ch:'#d8452f',cl:.72,hs:[.27,.12,.15]},
+  may:{x:.245,y:.5,z:.02,l:.28,a:.085,b:.072,h:.09,sl:'#8f7bd6',fa:'#8f7bd6',cf:'#f7f0ff',hd:'#ffffff',st:'#d8c08a',ch:'#8a6a34',cl:.6,hs:[.19,.08,.1]}};
+const aS=new V3(),aE=new V3(),aH=new V3(),aN=new V3(),aP=new V3(),aQ=new THREE.Quaternion(),CYL=new THREE.CylinderGeometry(1,1,1,12),SPH=new THREE.SphereGeometry(1,14,10);
+for(const k in ARMS){const A=ARMS[k],g=new THREE.Group(),mk=(geo,c,s)=>{const m=new THREE.Mesh(geo,M(c));if(s)m.scale.setScalar(s);m.castShadow=true;g.add(m);return m;};g.visible=false;RIGS[k].upper.add(g);
+  A.s=[-1,1].map(x=>({x,sh:mk(SPH,A.sl,A.a*1.12),up:mk(CYL,A.sl),el:mk(SPH,A.fa===A.sl?A.sl:A.fa,A.a*.98),fo:mk(CYL,A.fa),cu:mk(CYL,A.cf),ha:mk(SPH,A.hd,A.h),th:mk(SPH,A.hd,A.h*.42)}));
+  const c=new THREE.Group();c.add(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,A.cl,8),M(A.st)));c.children[0].position.y=A.cl/2-.06;const gr=new THREE.Mesh(new THREE.CylinderGeometry(.029,.026,.2,8),M('#26303c'));c.add(gr);const hd=new THREE.Mesh(new THREE.BoxGeometry(...A.hs),M(A.ch));hd.position.set(A.hs[0]*.3,A.cl-.04,0);c.add(hd);c.traverse(o=>{if(o.isMesh)o.castShadow=true;});g.add(c);A.club=c;A.g=g;}
+const bone=(m,a,b,r0,r1=r0)=>{aN.subVectors(b,a);const L=aN.length()||1e-4;m.position.addVectors(a,b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(UP,aN.divideScalar(L));m.scale.set(r0,L,r1);};
+function poseArm(A,i,h,pole){const s=A.s[i],l=A.l;aS.set(A.x*s.x,A.y,A.z);aH.set(h[0]*s.x,h[1],h[2]);aN.subVectors(aH,aS);let d=aN.length();if(d>l*1.97){aN.multiplyScalar(l*1.97/d);d=l*1.97;aH.addVectors(aS,aN);}aN.divideScalar(d);
+  aP.set(pole[0]*s.x,pole[1],pole[2]);aP.addScaledVector(aN,-aP.dot(aN)).normalize();aE.copy(aS).addScaledVector(aN,d/2).addScaledVector(aP,Math.sqrt(Math.max(0,l*l-d*d/4)));
+  s.sh.position.copy(aS);s.el.position.copy(aE);s.ha.position.copy(aH);bone(s.up,aS,aE,A.a);bone(s.fo,aE,aH,A.b);s.el.scale.setScalar(A.fa===A.sl?A.a:A.b*1.04);
+  s.cu.position.lerpVectors(aE,aH,A.fa===A.sl?.8:.08);s.cu.quaternion.copy(s.fo.quaternion);s.cu.scale.set(A.b*1.18,.045,A.b*1.18);s.th.position.copy(aH).add(aP.set(-s.x*A.h*.55,A.h*.3,A.h*.72));}
+const armWin=(t,a,b)=>Math.min(clamp((t-a+.22)/.22,0,1),clamp((b+.25-t)/.25,0,1)),mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k),easeK=k=>k*k*(3-2*k);
+/* where the hands go. hands are [out from the body, up, forward]; pole is where the elbow points; club is the way it points */
+const POSES={
+  // club punched up on every hop, other fist pumping along; both arms thrown wide for the spin
+  pip(t,m){const p=Math.abs(Math.sin(t*5.2)),w=m.spin;return{r:mix([.5,.72,.16],[.52,1.02,.06],Math.max(p,w)),l:mix([.40,.52,.34],[.55,.98,.06],Math.max(1-p,w)),rp:[1,-.5,-.1],lp:[1,-.6,-.1],c:[-.28+.12*Math.sin(t*10.4),1,.05]};},
+  // strongman flex, then the club punched straight up
+  lou(t,m){const q=easeK(clamp(Math.sin(t*3.3)*2.2+.5,0,1));return{r:mix([.72,1.0,.14],[.66,1.3,.02],q),l:mix([.72,1.02+.03*Math.sin(t*13),.14],[.60,.42,.42],q),rp:[1,-.45,0],lp:[1,-.45,0],c:mix([-.12,1,.25],[-.2,1,0],q)};},
+  // one hand waving in the air, the other twirling the club beside her
+  may(t){const s=Math.sin(t*3.2);return{r:[.60,.52+.05*Math.sin(t*6.4),.22],l:[.60+.05*Math.sin(t*6.4),.90+.07*Math.sin(t*12.8),.14],rp:[.5,-1,-.2],lp:[1,-.5,-.1],c:[Math.sin(t*6.2),Math.cos(t*6.2),.18],mid:.24};}};
+function celArms(t,m){const A=ARMS[S.golfer],p=POSES[S.golfer](t,m),k=easeK(Math.min(1,t/.28)),rest=[A.x+.1,A.y-A.l*1.6,.14];A.g.visible=true;rig.swing.visible=false;
+  poseArm(A,0,mix(rest,p.r,k),p.rp);A.club.position.copy(A.s[0].ha.position);A.club.quaternion.setFromUnitVectors(UP,aP.set(...p.c).normalize());if(p.mid)A.club.translateY(-p.mid);poseArm(A,1,mix(rest,p.l,k),p.lp);}
+function celArmsOff(){for(const k in ARMS){ARMS[k].g.visible=false;RIGS[k].swing.visible=true;}}
 // each golfer has a move of their own; bigger moments get more of it
 const HOP=t=>Math.abs(Math.sin(t*5.2));
 const MOVES={
   // Pip can't stay on the ground: hops, then spins with the club in the air
-  pip(t,lv){const spin=lv>1?Math.max(0,Math.min(1,(t-1)/.75))+(lv>2?Math.max(0,Math.min(1,(t-2.2)/.75)):0):0;return{y:HOP(t)*(.3+.07*lv),ry:spin*6.283,arm:2.15+Math.sin(t*10.4)*.4,up:Math.sin(t*5.2)*.25,rz:0,sq:1+.06*(HOP(t)-.5)};},
+  pip(t,lv){const spin=lv>1?Math.max(0,Math.min(1,(t-1)/.75))+(lv>2?Math.max(0,Math.min(1,(t-2.2)/.75)):0):0;return{y:HOP(t)*(.3+.07*lv),ry:spin*6.283,spin:easeK(Math.max(lv>1?armWin(t,1,1.75):0,lv>2?armWin(t,2.2,2.95):0)),up:Math.sin(t*5.2)*.16,rz:0,sq:1+.06*(HOP(t)-.5)};},
   // Lou plants his feet, pumps the club like a trophy and shakes the ground
-  lou(t,lv){const b=(t*2.1)%1,st=b<.25?Math.sin(b*12.57):0;return{y:Math.max(0,st)*(.12+.03*lv),ry:Math.sin(t*1.6)*.3,arm:1.2+Math.sin(t*13.2)*.4,tilt:-.25,up:Math.sin(t*6.6)*(.2+.05*lv),rz:Math.sin(t*6.6)*.07,sq:1-(b>.25&&b<.45?.09:0)};},
+  lou(t,lv){const b=(t*2.1)%1,st=b<.25?Math.sin(b*12.57):0;return{y:Math.max(0,st)*(.12+.03*lv),ry:Math.sin(t*1.6)*.3,up:Math.sin(t*6.6)*(.12+.03*lv),rz:Math.sin(t*6.6)*.07,sq:1-(b>.25&&b<.45?.09:0)};},
   // Mama May dances: side to side, a twirl of the club, and a full turn when it's special
-  may(t,lv){const tw=lv>2?Math.max(0,Math.min(1,(t-1.7)/1.1)):0;return{y:Math.abs(Math.sin(t*6.4))*.09,ry:Math.sin(t*3.2)*.55+tw*6.283,arm:(t*5.2)%6.283,up:Math.sin(t*6.4)*.4,rz:Math.sin(t*3.2)*.17,sq:1+Math.sin(t*12.8)*.025};}};
+  may(t,lv){const tw=lv>2?Math.max(0,Math.min(1,(t-1.7)/1.1)):0;return{y:Math.abs(Math.sin(t*6.4))*.09,ry:Math.sin(t*3.2)*.55+tw*6.283,up:Math.sin(t*6.4)*.28,rz:Math.sin(t*3.2)*.17,sq:1+Math.sin(t*12.8)*.025};}};
 function celTick(dt){celBits(dt);if(!CEL.on)return;const c=CELS[CEL.lv];CEL.t+=dt;if(CEL.t>=CEL.dur){celEnd();return;}
   const t=CEL.t,ph=t<c.cup?'cup':t<c.cup+c.man?'man':'grn',cols=CEL.lv>1?[...GOLD,...CONF]:CONF;
-  if(ph!==CEL.phase){if(ph==='man'){CEL.hi=hemi.intensity;hemi.intensity=CEL.hi*1.65;}else if(CEL.phase==='man')hemi.intensity=CEL.hi;CEL.phase=ph;if(ph==='man'){throwBits(tmpV.copy(golfer.position).setY(golfer.position.y+.3),CEL.lv>1?90:50,2.6,6,cols,.55);}if(ph==='grn')CEL.next=t;}
-  if(ph==='man'){const k=calm.matches?.35:1,m=MOVES[S.golfer](t-c.cup,CEL.lv);golfer.position.y=golfer.userData.y+m.y*k;golfer.rotation.set(0,CEL.a+m.ry*k,m.rz*k);golfer.scale.set(2-m.sq,m.sq,2-m.sq);rig.swing.rotation.z=m.arm;if(m.tilt!=null&&rig.tilt)rig.tilt.rotation.x=m.tilt;rig.upper.rotation.y=m.up*k;if(CEL.lv>1&&Math.random()<dt*(CEL.lv>3?34:16))rainBits(golfer.position,1,4.5,3.4,cols,.55);}
+  if(ph!==CEL.phase){if(ph==='man'){CEL.hi=hemi.intensity;hemi.intensity=CEL.hi*1.65;}else if(CEL.phase==='man'){hemi.intensity=CEL.hi;celArmsOff();}CEL.phase=ph;if(ph==='man'){throwBits(tmpV.copy(golfer.position).setY(golfer.position.y+.3),CEL.lv>1?90:50,2.6,6,cols,.55);}if(ph==='grn')CEL.next=t;}
+  if(ph==='man'){const k=calm.matches?.35:1,m=MOVES[S.golfer](t-c.cup,CEL.lv);golfer.position.y=golfer.userData.y+m.y*k;golfer.rotation.set(0,CEL.a+m.ry*k,m.rz*k);golfer.scale.set(2-m.sq,m.sq,2-m.sq);celArms(t-c.cup,m);rig.upper.rotation.y=m.up*k;if(CEL.lv>1&&Math.random()<dt*(CEL.lv>3?34:16))rainBits(golfer.position,1,4.5,3.4,cols,.55);}
   if(c.fw&&t>=CEL.next&&t<CEL.dur-.5&&(ph==='grn'||CEL.lv>3&&ph==='man')){CEL.next=t+c.fw*(.7+Math.random()*.6);const g=ph==='grn',o=g?tmpV.set(hole.pin[0],H(...hole.pin),hole.pin[1]):tmpV.copy(golfer.position),a=(g?CEL.ga:CEL.a)+Math.PI+(Math.random()-.5)*.62,q=g?34+Math.random()*12:36;burst(tmpP.set(o.x+Math.sin(a)*q,o.y+(g?15:14)+Math.random()*11,o.z+Math.cos(a)*q),CONF[Math.random()*5|0]);}
   if(ph==='grn'&&Math.random()<dt*(CEL.lv>3?60:26))rainBits(pinV(),1,13,7,cols,1.1);}
-function celCam(dt){const c=CELS[CEL.lv],t=CEL.t,mv=calm.matches?0:1;if(CEL.phase==='man'){const u=t-c.cup,a=CEL.a+(-.38+u*.2)*mv,q=(4.9-Math.min(1,u/1.2)*.8),g=golfer.position,y=golfer.userData.y;tmpP.set(g.x+Math.sin(a)*q,y+1.15,g.z+Math.cos(a)*q);tmpP.y=Math.max(tmpP.y,H(tmpP.x,tmpP.z)+.6);camPos.copy(tmpP);camLook.set(g.x,y+1.28,g.z);clearChase(tmpV.set(g.x,y+1,g.z));return true;}
+function celCam(dt){const c=CELS[CEL.lv],t=CEL.t,mv=calm.matches?0:1;if(CEL.phase==='man'){const u=t-c.cup,a=CEL.a+(-.38+u*.2)*mv,q=(4.9-Math.min(1,u/1.2)*.8)+(CEL.lv>2?.7:0),g=golfer.position,y=golfer.userData.y;tmpP.set(g.x+Math.sin(a)*q,y+1.15,g.z+Math.cos(a)*q);tmpP.y=Math.max(tmpP.y,H(tmpP.x,tmpP.z)+.6);camPos.copy(tmpP);camLook.set(g.x,y+(CEL.lv>2?1.62:1.34),g.z);clearChase(tmpV.set(g.x,y+1,g.z));return true;}
   if(CEL.phase==='grn'){const u=t-c.cup-c.man;if(CEL.ga==null||u<=dt+.001){CEL.ga=Math.atan2(S.shotFrom.x-hole.pin[0],S.shotFrom.z-hole.pin[1]);}const a=CEL.ga+(-.2+u*.12)*mv,p=pinV();tmpP.set(p.x+Math.sin(a)*15,p.y+3.4+u*.35*mv,p.z+Math.cos(a)*15);tmpP.y=Math.max(tmpP.y,H(tmpP.x,tmpP.z)+1.4);camPos.copy(tmpP);camLook.set(p.x,p.y+6.2,p.z);clearChase(tmpV.copy(p));return true;}
   return false;}
 
