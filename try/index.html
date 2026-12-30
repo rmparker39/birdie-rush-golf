@@ -1553,7 +1553,7 @@ function pickCourseCard(k){if(k===WANT||state!=='menu')return;setWant(k);pickFil
 function deckSettled(){if(deckHold||!$('.deck')||state!=='menu')return;pickCourseCard(deckAt());}
 function pickScreen(box){
   box.innerHTML=`<div class="panel pick"><div class="body"><div class="top"><h1>TEST VERSION</h1><button class="btn" id="statBtn">Stats</button><button class="btn" id="tipsBtn" title="Test version: ordinary scores don't count"${tourMust()?' hidden':''} aria-pressed="${!TIPS.off}">${TIPS.off?'Tutorial':'Tutorial: On'}</button></div>
-    ${evStrip()}<div class="deckw"><div class="deck" role="group" aria-label="Course">${deckKeys().map(cardHtml).join('')}</div><button class="dk l" aria-label="Previous course">‹</button><button class="dk r" aria-label="Next course">›</button></div><div class="dots" aria-hidden="true">${deckKeys().map(k=>`<i data-dot="${k}"></i>`).join('')}</div><div id="loadMsg" aria-live="polite"></div>
+    ${evStrip()}<button class="vsb" id="vsBtn"><b>Head-to-head</b><span>${vsSaved()?'Match in progress':'Play a computer golfer'}</span><u aria-hidden="true">›</u></button><div class="deckw"><div class="deck" role="group" aria-label="Course">${deckKeys().map(cardHtml).join('')}</div><button class="dk l" aria-label="Previous course">‹</button><button class="dk r" aria-label="Next course">›</button></div><div class="dots" aria-hidden="true">${deckKeys().map(k=>`<i data-dot="${k}"></i>`).join('')}</div><div id="loadMsg" aria-live="polite"></div>
     <div id="pk"></div></div><div class="foot" id="pf"></div></div>`;
   pickFill();deckTo(WANT);setTimeout(checkWins,600);evBind();
   $('#statBtn').onclick=()=>{ST_LV='all';showStats();$('#scorecard').scrollTop=0;};$('#tipsBtn').onclick=()=>{setTips(!!TIPS.off);showMenu();$('#tipsBtn').focus({preventScroll:true});};
@@ -1610,7 +1610,7 @@ const evLabel=e=>`${COURSES[e.c].n} · ${COURSES[e.c].rounds[e.h].n} · ${LEVELS
 const evDoneRec=e=>{const q=store.get('birdie-try-events',{})[e.k];return q&&q.id===e.id?q:null;};
 const evSaved=e=>{const v=savedRound(evSlot(e.k));return v&&v.e===e.id&&v.c===e.c&&v.k===e.h?v:null;};
 function evStrip(){return`<div class="evs" role="group" aria-label="Tournaments">${['day','week'].map(k=>{const e=evNow(k),d=evDoneRec(e),v=!d&&evSaved(e);
-  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n} · ${evLeft(e.left)} left`}</em></button>`;}).join('')}</div><button class="vsb" id="vsBtn"><b>Head-to-head</b><span>${vsSaved()?'Match in progress':'Play a computer golfer'}</span><u aria-hidden="true">›</u></button>`;}
+  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n} · ${evLeft(e.left)} left`}</em></button>`;}).join('')}</div>`;}
 function evPaint(){checkWins();const q=$('.evs');if(!q||state!=='menu')return;q.outerHTML=evStrip();evBind();}
 function evBind(){document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ensureAudio();showEvent(b.dataset.ev);});}
 setInterval(evPaint,30000);
