@@ -335,7 +335,7 @@ button:disabled{cursor:default}
 .nw i{border-radius:9px!important;width:56px!important}.nw img{width:100%;height:100%;object-fit:cover}
 .npic{display:block;width:100%;margin:12px 0 10px;border-radius:14px}
 #banner .evt{color:var(--mint)}
-.vsb{display:flex;align-items:baseline;gap:9px;width:100%;margin-top:6px;padding:9px 12px;border-radius:13px;background:#234a78;border:1px solid #4f82bd;color:#fff;text-align:left}.vsb b{font:700 16px/1.1 var(--display)}.vsb span{flex:1;font-size:13px;font-weight:600;color:#d5e5f8}.vsb u{text-decoration:none;font-size:19px;line-height:.8}
+.vsb{display:flex;align-items:baseline;gap:9px;width:100%;flex:none;padding:9px 12px;border-radius:13px;background:#234a78;border:1px solid #4f82bd;color:#fff;text-align:left}.vsb b{font:700 16px/1.1 var(--display)}.vsb span{flex:1;font-size:13px;font-weight:600;color:#d5e5f8}.vsb u{text-decoration:none;font-size:19px;line-height:.8}
 .vsp h3{margin:7px 0 0!important;font-size:15px}.levels.two{grid-template-columns:repeat(2,minmax(0,1fr))}.vsp .levels button{padding-block:9px}.vsp .golfers button{padding-block:5px}.vsp .vsd{margin:0;font-size:13.5px;line-height:1.35;color:#dbe6f3}.vsp .who1{margin-top:0}.vsp .resume{display:block;width:100%;margin-top:3px;padding:10px 12px;border-radius:14px;background:#2b6d58;border:1px solid #57b394;color:#fff;text-align:left}.vsp .resume b,.vsp .resume span{display:block}.vsp .resume b{font:700 17px/1.2 var(--display)}.vsp .resume span{font-size:13px;color:#dff3ea}
 #vs{display:inline-block;margin-top:6px;padding:5px 11px 6px;border-radius:11px;background:rgba(9,26,48,.78);color:#fff;font-size:12px;line-height:1.25}#vs[hidden]{display:none}#vs b{display:block;font:700 15px/1.15 var(--display);color:var(--gold)}#vs small{display:block;font-size:12px;font-weight:600}
 .menu #vs{display:none}
@@ -1571,15 +1571,14 @@ function pickFill(){
   $('#pk').innerHTML=`<button class="lows" id="boardBtn" aria-label="Leaderboard, see all scores"><span class="lh"><b>Leaderboard</b><em>${C.rounds[hk].n}, ${LV.n}</em><u>See all</u></span><ol id="podium"></ol></button>
     <div class="row"><h3>Holes</h3><div class="levels hol" role="group" aria-label="Holes">${seg('hk',Object.entries(C.rounds),hk,(k,o)=>{const b=best(o);return`<small>${b?'Best '+vs(b-PARS[WANT][k]):'Par '+PARS[WANT][k]}</small>`;})}</div></div>
     <div class="row"><h3>Level</h3><div class="levels" role="group" aria-label="Difficulty">${seg('lv',Object.entries(LEVELS),S.level)}</div></div>
-    <div class="row"><h3>Golfer</h3>${bagLine()}</div>
-    <button class="vsb" id="vsBtn"><b>Head-to-head</b><span>${vsSaved()?'Match in progress':'Play a computer golfer'}</span><u aria-hidden="true">›</u></button>`;$('#vsBtn').onclick=showVs;
+    <div class="row"><h3>Golfer</h3>${bagLine()}</div>`;
   $('#pf').innerHTML=`${v?`<button class="resume" data-go="resume"><b>Keep playing</b><span>${COURSES[v.c].n}<br>Hole ${v.i+1} of ${COURSES[v.c].rounds[v.k].seq.length}${v.h&&v.h.n&&!v.h.done?`, shot ${v.h.n+1}`:''}</span></button>`:''}<button class="bigPlay" id="playBtn"><b>${open?(v?'NEW ROUND':'PLAY'):'TRY IT'}</b><span>${open?`${C.n}${v?'<br>':' · '}${C.rounds[hk].n} · ${LV.n}${v?'':' · '+GF.n}`:'Locked for players: '+nLeft()}</span></button>`;$('#pf').classList.toggle('two',!!v);
   $('#loadMsg').textContent='';loadLows();$('#playBtn').onclick=playNew;$('#boardBtn').onclick=()=>showBoards(WANT,wantHoles());
   if(v)$('[data-go=resume]').onclick=()=>play({c:v.c,run:()=>{setWant(v.c);setHoles(v.k);resumeRound(v);}},'PLAY');
   const each=(a,f)=>document.querySelectorAll(`#pk [data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a])),again=q=>{pickFill();const b=$(q);if(b)b.focus({preventScroll:true});};
   each('hk',k=>{setHoles(k);again(`[data-hk=${k}]`);});
   each('lv',k=>{setLevel(k);again(`[data-lv=${k}]`);});
-  $('#gfBtn').onclick=()=>showGolfers(()=>{showMenu();const b=$('#gfBtn');if(b)b.focus({preventScroll:true});});
+  $('#vsBtn').onclick=showVs;$('#gfBtn').onclick=()=>showGolfers(()=>{showMenu();const b=$('#gfBtn');if(b)b.focus({preventScroll:true});});
 }
 /* ---------------- Daily and weekly tournaments ----------------
    Changing EV_COURSES or EV_ROUNDS changes the schedule, including the one running now. */
@@ -1611,7 +1610,7 @@ const evLabel=e=>`${COURSES[e.c].n} · ${COURSES[e.c].rounds[e.h].n} · ${LEVELS
 const evDoneRec=e=>{const q=store.get('birdie-try-events',{})[e.k];return q&&q.id===e.id?q:null;};
 const evSaved=e=>{const v=savedRound(evSlot(e.k));return v&&v.e===e.id&&v.c===e.c&&v.k===e.h?v:null;};
 function evStrip(){return`<div class="evs" role="group" aria-label="Tournaments">${['day','week'].map(k=>{const e=evNow(k),d=evDoneRec(e),v=!d&&evSaved(e);
-  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n} · ${evLeft(e.left)} left`}</em></button>`;}).join('')}</div>`;}
+  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n} · ${evLeft(e.left)} left`}</em></button>`;}).join('')}</div><button class="vsb" id="vsBtn"><b>Head-to-head</b><span>${vsSaved()?'Match in progress':'Play a computer golfer'}</span><u aria-hidden="true">›</u></button>`;}
 function evPaint(){checkWins();const q=$('.evs');if(!q||state!=='menu')return;q.outerHTML=evStrip();evBind();}
 function evBind(){document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ensureAudio();showEvent(b.dataset.ev);});}
 setInterval(evPaint,30000);
