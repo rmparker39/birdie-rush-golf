@@ -2126,7 +2126,7 @@ function holeOut(){
   if(SIM){SIM.end='cup';state='sim';return;}
   state='holed';if(!S.h)S.scores[S.pos]=S.strokes;saveDone(S.strokes);
   B.p.set(hole.pin[0],H(...hole.pin)-.18,hole.pin[1]);sfx('cup');buzz([20,40,30]);
-  const d=S.strokes-hole.par;const names={'-3':'DOUBLE EAGLE!','-2':'EAGLE!','-1':'BIRDIE!','0':'PAR','1':'BOGEY','2':'DOUBLE BOGEY','3':'TRIPLE BOGEY'};
+  const d=S.strokes-hole.par;const names={'-3':'ALBATROSS!','-2':'EAGLE!','-1':'BIRDIE!','0':'PAR','1':'BOGEY','2':'DOUBLE BOGEY','3':'TRIPLE BOGEY'};
   let big=S.strokes===1?'HOLE IN ONE!':(names[d]||('+'+d));
   const offGreen=surfaceAt(S.shotFrom.x,S.shotFrom.z)!=='green'&&S.strokes>1;
   const cel=celLevel(S.strokes,hole.par,offGreen);if(!cel)toast(big,S.lipIn?'Lipped in!':offGreen?'Chip-in!':`${S.strokes} stroke${S.strokes>1?'s':''}`,d<0?'good':d>0?'bad':'');
