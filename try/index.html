@@ -2129,7 +2129,7 @@ function showCard(){
 const VS_KEY='birdie-try-h2h',VS_REC='birdie-try-h2hrec';
 /* how good each level is. tm = timing, pw = power, aim = direction, read = how much of the wind and slope it allows for, club = how often it takes the wrong club, oops = how often it hits a really bad one */
 const AI={easy:{n:'Easy',d:'Misses plenty and grabs the wrong club now and then.',tm:.052,pw:.055,aim:.016,read:.35,putt:.55,club:.28,oops:.12,n1:3},
-  normal:{n:'Normal',d:'Solid all around. Makes mistakes you can use.',tm:.036,pw:.036,aim:.010,read:.52,putt:.64,club:.12,oops:.08,n1:4},
+  normal:{n:'Normal',d:'Solid all around. Makes mistakes you can use.',tm:.033,pw:.033,aim:.0092,read:.56,putt:.67,club:.10,oops:.07,n1:4},
   hard:{n:'Hard',d:'Nearly perfect, with the odd slip.',tm:.026,pw:.024,aim:.0075,read:.66,putt:.74,club:.04,oops:.06,n1:5}};
 const vsRec=()=>store.get(VS_REC,{}),gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.283*Math.random());
 const vsUp=()=>S.h.r.reduce((a,b)=>a+b,0),vsLeft=()=>RD().seq.length-S.h.r.length;
