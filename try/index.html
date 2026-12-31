@@ -2090,7 +2090,7 @@ function strike(e){
   if(!SIM&&mine())tipDone();S.strokes++;state='flight';if(!SIM){pFast=stepLeft=0;hitAt=performance.now();}S.shotFrom.copy(S.ball);
   const d=aimDir(S.aimA),r=rightOf(d),ar=ang*Math.PI/180;
   const dir=d.clone().multiplyScalar(Math.cos(ar)).addScaledVector(r,Math.sin(ar));
-  B.p.copy(S.ball);B.bounces=0;B.treeCD=0;B.rim=null;B.cupSeen=false;S.lipIn=false;B.leaf=null;B.air=0;B.rt=0;B.putt=putt;B.woods=!putt&&inWoods();B.dir.copy(d);
+  B.p.copy(S.ball);B.bounces=0;B.tot=0;B.treeCD=0;B.rim=null;B.cupSeen=false;S.lipIn=false;B.leaf=null;B.air=0;B.rt=0;B.putt=putt;B.woods=!putt&&inWoods();B.dir.copy(d);
   if(putt){
     const dist=club().carry*sw.pw*mult;const v0=Math.sqrt(2*SURF.green.roll*dist);
     B.v.copy(dir).multiplyScalar(v0);B.acc.set(0,0,0);B.rolling=true;B.rollMul=1;B.eff=0;B.chip=false;sfx('putt');
@@ -2115,8 +2115,13 @@ function strike(e){
 }
 
 function knock(b,msg){b.v.x=-b.v.x*.2+(Math.random()-.5)*2;b.v.z=-b.v.z*.2+(Math.random()-.5)*2;b.v.y=Math.min(b.v.y,0)*.4;b.acc.set(0,0,0);b.treeCD=.4;sfx('land');toast('',msg,'bad');}
+function lostBall(){
+  const b=B,ok=v=>Math.abs(v)<1e5;if(!ok(b.p.x+b.p.z)){b.p.copy(S.shotFrom);if(!ok(b.p.x+b.p.z))b.p.set(0,0,0);}
+  if(!ok(S.shotFrom.x+S.shotFrom.z))S.shotFrom.set(0,0,0);if(!ok(S.aimA))S.aimA=Math.atan2(hole.pin[0]-b.p.x,hole.pin[1]-b.p.z);
+  b.p.y=H(b.p.x,b.p.z);b.v.set(0,0,0);b.acc.set(0,0,0);b.rim=null;b.tot=0;const s=surfaceAt(b.p.x,b.p.z);if(s==='water'||s==='ob')penalty(s);else stopBall();
+}
 function stepBall(dt){
-  const b=B;
+  const b=B;if((b.tot+=dt)>45||!(Math.abs(b.p.x+b.p.y+b.p.z+b.v.x+b.v.y+b.v.z)<1e5))return lostBall();
   if(!b.rolling){
     b.v.y-=GRAV*dt;b.v.x+=b.acc.x*dt;b.v.z+=b.acc.z*dt;b.p.addScaledVector(b.v,dt);b.air+=dt;
     if(b.treeCD>0)b.treeCD-=dt;
