@@ -578,10 +578,12 @@ const CLUBS = [
   {id:'PT', name:'Putter', carry:32, putter:true},
 ];
 const LEVELS={
+  one:{n:'',d:'',wind:[0,22],zone:1,inset:3,roll:2.0,k:19.5,miss:1.25,ps:5/6,pin:.065,firm:.6,hot:.8,pinch:4,tuck:-1,key:'-one'},   // tuck -1: every hole draws an easy, middle or tucked pin
   casual:{n:'Casual',d:'Light wind, wide fairways, forgiving misses',wind:[0,12],zone:1,inset:0,roll:2.2,k:18,miss:1,ps:1,pin:.075,firm:.45,hot:.5,pinch:0,tuck:0,key:''},
   pro:{n:'Pro',d:'More wind, tighter fairways, firmer greens',wind:[3,18],zone:.85,inset:3,roll:2.0,k:19.5,miss:1.25,ps:5/6,pin:.065,firm:.55,hot:.75,pinch:4,tuck:1,key:'-pro'},
   tour:{n:'Tour',d:'Strong wind, firm greens, tucked pins, 4 power shots per nine',wind:[6,25],zone:.7,inset:5,roll:1.8,k:21,miss:1.5,ps:4/6,pin:.055,firm:.85,hot:1,pinch:7,tuck:2,key:'-tour'}};
-let LV=LEVELS.casual,GREEN_K=18;
+let LV=LEVELS.one,GREEN_K=19.5;
+const lvT=k=>{const n=(k?LEVELS[k]:LV).n;return n?' · '+n:'';};
 // drive/iron/wedge = extra carry, zone = green zone width, miss = how far bad hits stray
 /* tr: how each golfer flies it and what they like. wind = push from the wind, apex = height, stop = speed kept on the first hit on a green (lower stops sooner),
    rough and sand = share of that lie's penalty they feel. Pip is 1 across the board */
@@ -647,7 +649,7 @@ const THEMES={
  frost:{...TH0,wall:['#d4e2f2','#8ea6c4'],hz:'#b9c6e2',hor:[.80,.82,.95],zen:[.13,.20,.46],cl:[.86,.88,1],cs:[.55,.6,.8],cloud:.45,aur:1,hemi:['#d6e2ff','#8fa3c8',.70],sun:['#ffe9dc',.62],deep:[.07,.20,.33],shine:[.58,.66,.86],ripple:1,
   cov:[[0,0,0],[226,234,246],[176,200,228],[242,246,252],[196,210,228],[112,122,142]],halo:'rgba(190,224,222,.9)',halo2:'rgba(190,224,222,.9)',fe:'#8fcfb6',f:'#79c7a4',fi:'#62b08d',tee:'#84d0ae',ge:'#6fc2a2',g:'#a5ecc6',be:'#a9bfd8',b:'#b9c9e6',bi:'rgba(120,145,190,.6)',sh:'rgba(40,58,104,.30)',base:'#b9c9de',skirt:'#93a7c4',ball:'#ff7a1a',rough:'Snow',grass:['#dfe9f6','#79c7a4'],speck:2,plant:'pine',gap:'CREVASSE',fast:.85}};
 let TH=TH0;
-function setLevel(k){S.level=LEVELS[k]?k:'casual';LV=LEVELS[S.level];SURF.green.roll=LV.roll;GREEN_K=LV.k;try{localStorage.setItem('birdie-try-level',S.level);}catch(e){}}
+function setLevel(k){S.level=LEVELS[k]?k:'one';LV=LEVELS[S.level];SURF.green.roll=LV.roll;GREEN_K=LV.k;try{localStorage.setItem('birdie-try-level',S.level);}catch(e){}}
 // Hole shapes traced from a satellite view; ground heights from USGS lidar. Yards; tee at 0,0, z toward the pin, +x is left.
 const smooth=p=>{for(let k=0;k<2;k++){const o=[];p.forEach((a,i)=>{const b=p[(i+1)%p.length];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]);});p=o;}return p;};
 const unpack=b=>{const q=atob(b),a=new Int16Array(q.length/2);for(let i=0;i<a.length;i++)a[i]=q.charCodeAt(i*2)|q.charCodeAt(i*2+1)<<8;return a;};
@@ -1236,8 +1238,8 @@ function placePin(h,rnd=Math.random){
   const flat=(x,z)=>{for(const[a,b]of[[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]]){H(x+a,z+b,o);if(Math.hypot(o.dx,o.dz)>LV.pin)return false;}return true;};
   for(let x=g.c[0]-g.rx;x<=g.c[0]+g.rx;x+=.75)for(let z=g.c[1]-g.rz;z<=g.c[1]+g.rz;z+=.75){if(!inPoly(h.greenP,x,z))continue;const e=edgeDist(h.greenP,x,z);if(e>=3&&flat(x,z)&&!h.bunkers.some(b=>/*dryPin*/nearPoly(b,x,z,2.5)))ok.push([x,z,e]);}
   const far=ok.filter(p=>!h.lastPin||Math.hypot(p[0]-h.lastPin[0],p[1]-h.lastPin[1])>4),L=far.length?far:ok;h.pinSpots=ok.length;
-  if(L.length){let p;
-    if(LV.tuck<2){const a=L[rnd()*L.length|0],b=L[rnd()*L.length|0];p=(a[2]<b[2])===(LV.tuck>0)?a:b;}
+  if(L.length){let p;const tk=LV.tuck<0?rnd()*3|0:LV.tuck;
+    if(tk<2){const a=L[rnd()*L.length|0],b=L[rnd()*L.length|0];p=(a[2]<b[2])===(tk>0)?a:b;}
     else{ // Tour: the best guarded of five spots, near an edge, up on a shelf, or with trouble just short of it
       const f=h.aims.length?h.aims[h.aims.length-1]:h.tee;let top=-1,mid=0;for(const q of L)mid+=H(q[0],q[1]);mid/=L.length;
       const cost=q=>{const D=Math.hypot(q[0]-f[0],q[1]-f[1]),ux=(q[0]-f[0])/D,uz=(q[1]-f[1])/D;let g=0;for(let k=4;k<=20&&!g;k+=2){const s=surfaceAt(q[0]-ux*k,q[1]-uz*k,h);if(s==='sand'||s==='water'||s==='ob')g=5;}return Math.max(0,8-q[2])+g+Math.min(3,Math.abs(H(q[0],q[1])-mid)*4);};
@@ -1400,7 +1402,7 @@ function carryAt(pw,dx,dz){if(isChip())return chipReach(pw,dx,dz);const st=stanc
 const pinPower=()=>pinDist()/fullCarry();   // the marker on the bar: plain distance, nothing allowed for
 // yards of club it really takes to land at D: average lie, height and stance (no wind)
 function playsLike(D=pinDist(),a=null){if(isPutt())return D;const d=a||new V3((hole.pin[0]-S.ball.x)/D,0,(hole.pin[1]-S.ball.z)/D);let lo=0,hi=2.4;for(let i=0;i<11;i++){const m=(lo+hi)/2;carryAt(m,d.x,d.z)<D?lo=m:hi=m;}return hi*fullCarry();}
-const easy=()=>S.level==='casual';
+const easy=()=>S.level==='one'||S.level==='casual';
 function truePower(){const D=pinDist();if(isPutt())return D/club().carry;const dx=(hole.pin[0]-S.ball.x)/D,dz=(hole.pin[1]-S.ball.z)/D;if(carryAt(1,dx,dz)<D*.98)return 2;let a=0,b=1;for(let i=0;i<9;i++){const m=(a+b)/2;carryAt(m,dx,dz)<D?a=m:b=m;}return b;}
 const fmtY=v=>(v<20?v.toFixed(1):Math.round(v))+'y';
 function allowedClubs(){if(S.lie==='green')return[7,8,9];return CLUBS.map((c,i)=>i).filter(i=>i!==0||S.lie==='tee');}
@@ -1633,7 +1635,7 @@ function fanGot(){let o=store.get('birdie-try-fan',null);if(o&&typeof o==='objec
 function fanMark(o,c){o.lava=1;for(const k in FAN_FROM)if(FAN_FROM[k]===c)o[k]=1;}
 const fanOpen=k=>{const o=fanGot();return!!o[k]&&(k==='lava'||fanOpen(FAN_FROM[k]));};
 const fanHow=k=>FAN_FROM[k]?`Finish a round at ${COURSES[FAN_FROM[k]].n} at 3 under or better.`:'Finish any round on any course at 3 under or better.';
-const UQ={reef:[['m',"5 under at Slow Gold Links"],['o','5 under at any other course']],haunt:[['j','6 under at The Kings Bay'],['b','6 under at Eagle Eye Bluffs']],village:[['w','8 under for 18 at Canonsburg Meadows']]},UQ_LV=['pro','tour'];
+const UQ={reef:[['m',"5 under at Slow Gold Links"],['o','5 under at any other course']],haunt:[['j','6 under at The Kings Bay'],['b','6 under at Eagle Eye Bluffs']],village:[['w','8 under for 18 at Canonsburg Meadows']]},UQ_LV=['pro','tour','one'];
 function uqMark(o,c,n,d){if(d<=-5)o[c==='maple'?'m':'o']=1;if(d<=-6&&c==='juniper')o.j=1;if(d<=-6&&c==='bluff')o.b=1;if(d<=-8&&n===18&&c==='willow')o.w=1;return o;}
 // the first time, best rounds already on this phone count
 function uqGot(){let o=store.get('birdie-try-uq',null);if(o&&typeof o==='object')return o;o={};
@@ -1654,7 +1656,7 @@ let nNote=null;
 function nRound(){nNote=null;uqRound();{const d=S.scores.reduce((x,y)=>x+y,0)-parOf(RD().seq);if(d<=FAN_PAR){const o=fanGot();fanMark(o,S.course);store.set('birdie-try-fan',o);}}if(S.t||S.level==='casual'||RD().seq.length!==9||nOpen())return;const d=S.scores.reduce((x,y)=>x+y,0)-parOf(RD().seq);if(!(d<=NORTH.par))return;const l=nList();if(l.some(q=>q[3]===S.rid))return;l.push([S.course,S.level,d,S.rid]);store.set('birdie-try-north',l);nNote=S.rid;}
 function saveDone(n){if(S.h)return;if(!TIPS.off){TIPS={off:1};newTip();saveTips();}if(S.t)return;const last=S.pos===RD().seq.length-1;S.scores[S.pos]=n;stDone(n,state==='holed');last?saveShot(n):saveAt(S.pos+1);}
 addEventListener('pagehide',finishShot);document.addEventListener('visibilitychange',()=>{if(document.hidden)finishShot();});
-function backdrop(){S.t=S.h=null;if(S.ev){S.ev=null;setLevel(S.evLv);}const v=savedRound();S.scores=[];S.round=Object.keys(CR.rounds)[0];startHole(0);saveRound(v);showMenu();}
+function backdrop(){S.t=S.h=null;S.ev=null;setLevel('one');const v=savedRound();S.scores=[];S.round=Object.keys(CR.rounds)[0];startHole(0);saveRound(v);showMenu();}
 let WANT='maple',PICK={};try{PICK=JSON.parse(localStorage.getItem('birdie-try-pick'))||{};}catch(e){}
 const wantHoles=()=>{const R=COURSES[WANT].rounds;return R[PICK[WANT]]?PICK[WANT]:Object.keys(R)[0];};
 function setWant(id){WANT=id;try{localStorage.setItem('birdie-try-course',id);}catch(e){}}
@@ -1665,7 +1667,7 @@ const playNew=()=>play({c:WANT,run:()=>{setCourse(WANT);startRound(wantHoles());
 function pickCourse(id,then){if(COURSES[id].holes){setCourse(id);then();return;}
   const m=$('#loadMsg');if(m)m.textContent=`Loading ${COURSES[id].n}…`;
   loadCourse(id,()=>{setCourse(id);then();},()=>{const m=$('#loadMsg');if(m)m.textContent=`${COURSES[id].n} didn't load. Check your connection and tap it again.`;});}
-function startRound(k){S.t=S.h=null;S.ev=null;setGolfer(S.golfer);S.rid='2-'+Math.random().toString(36).slice(2,10);S.round=k;S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);startHole(0);}
+function startRound(k){S.t=S.h=null;S.ev=null;setLevel('one');setGolfer(S.golfer);S.rid='3-'+Math.random().toString(36).slice(2,10);S.round=k;S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);startHole(0);}
 function resumeRound(v){S.t=S.h=null;S.ev=null;S.rid=v.r||Math.random().toString(36).slice(2,10);pickCourse(v.c,()=>{setLevel(v.l);S.bag=v.y||'std';setGolfer(v.g||'pip',true);S.round=v.k;S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}});}
 let ST_LV='all';
 const vs=n=>n===0?'E':(n>0?'+':'')+n,vs1=n=>Math.abs(n)<.05?'E':(n>0?'+':'')+n.toFixed(1);
@@ -1681,10 +1683,10 @@ function showStats(){
     if(m!=null){l.push(`<span>${R.n} <b>${vs(m)}</b></span>`);const f=R.seq.length>9?'18':'9';if(!(a[f]<=m))a[f]=m;}}if(l.length)courses.push(`<li><strong>${COURSES[c].n}</strong><div>${l.join('')}</div></li>`);}
   const top=Math.max(1,...a.d),row=(n,i)=>`<li><span>${n}</span><i><u class="d${i}" style="width:${a.d[i]?Math.max(3,a.d[i]/top*100):0}%"></u></i><b>${a.d[i]}</b></li>`,rec=(n,v,x='')=>`<li><span>${n}</span><b>${v}${x?`<small>${x}</small>`:''}</b></li>`;
   const gf=['pip','may','lou'].map(g=>{const b=sum(keys.filter(k=>k.split('.')[1]===g));return`<tr${b.h?'':' class="no"'}><th scope="row"><i>${FACES[g]}</i>${GOLFERS[g].n}</th><td>${b.h}</td><td>${b.h?vs1(b.s/b.h*9):'–'}</td><td>${b['9']!=null?vs(b['9']):'–'}</td><td>${b['18']!=null?vs(b['18']):'–'}</td></tr>`;}).join('');
-  panel(`<div class="stats"><div class="hd"><h2>Your stats</h2><button class="btn" id="stTop">Back</button></div><div class="levels" role="group" aria-label="Level">${[['all','All'],...Object.entries(LEVELS).map(([k,l])=>[k,l.n])].map(([k,n])=>`<button data-st="${k}" aria-pressed="${k===ST_LV}">${n}</button>`).join('')}</div>
+  panel(`<div class="stats"><div class="hd"><h2>Your stats</h2><button class="btn" id="stTop">Back</button></div>
     <h3>Test only: watch a celebration</h3><div class="levels bag4 cdm">${[[1,'Chip-in birdie'],[2,'Eagle putt'],[3,'Eagle hole-out'],[4,'Hole in one'],[5,'Albatross']].map(([k,n])=>`<button data-cel="${k}">${n}</button>`).join('')}</div>
     <div class="big3"><div><b>${a.h?vs1(a.s/a.h*9):'–'}</b><span>Average per 9 holes</span></div><div><b>${a.n}</b><span>Rounds finished</span></div><div><b>${a.d[0]+a.d[1]}</b><span>Birdies or better</span></div></div>
-    ${a.h?'':`<p class="none">${Object.keys(q.b).length?'Nothing on this level yet.':'Counting starts with the next hole you finish.'}</p>`}
+    ${a.h?'':`<p class="none">${'Counting starts with the next hole you finish.'}</p>`}
     <h3>Your holes</h3><ul class="bars">${row('Eagle or better',0)}${row('Birdie',1)}${row('Par',2)}${row('Bogey',3)}${row('Double or worse',4)}</ul>
     <h3>Records</h3><ul class="rec">${rec('Best 9 holes',a['9']!=null?vs(a['9']):'–')}${rec('Best 18 holes',a['18']!=null?vs(a['18']):'–')}${rec('Longest drive',a.dr?Math.round(a.dr[0])+'y':'–',a.dr?`${GOLFERS[a.dr[2]].n}, ${COURSES[a.dr[1]].n}`:'')}${rec('Longest putt made',a.lp?fmtY(a.lp):'–')}${rec('Holes in one',a.a)}${rec('Holed from off the green',a.c)}</ul>
     <h3>Accuracy</h3><ul class="rec">${rec('Fairways hit',a.t?Math.round(a.f/a.t*100)+'%':'–',a.t?`${a.f} of ${a.t}`:'')}${rec('Putts per hole',a.h?(a.p/a.h).toFixed(1):'–')}</ul>
@@ -1705,7 +1707,7 @@ const dkR=a=>a===NORTH.c?5:FAN[a]?4:{reef:1,haunt:2,village:3}[a]||0,deckKeys=()
 let deckT=0,deckHold=false,preT=0;
 const LOCK='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/></svg>';
 function cardHtml(k){const C=COURSES[k],open=courseOpen(k),p=open?null:nProg(),pips=(n,of)=>`<i class="pips">${Array.from({length:of},(_,i)=>`<u${i<n?' class="on"':''}></u>`).join('')}</i>`;
-  return`<button class="cd${open?'':' lk'}" data-cr="${k}" aria-pressed="${k===WANT}"><img src="cards/${k}.jpg" alt="" decoding="async"><span class="cdt"><b>${C.n}</b>${open?`<small data-low="${k}"></small>`:''}</span>${open?'':`<span class="lkb"><strong>${LOCK}Locked</strong>${FAN[k]?`<em>${fanHow(k)} Any level counts.</em>`:UQ[k]?`<em>${uqHow[k]} Pro or Tour.</em>${uqList(k)}`:`<em>Shoot 4 under or better in five 9-hole rounds on 4 different courses, Pro or Tour.</em><span class="lkp"><span>Rounds ${pips(p.r,NORTH.need)}</span><span>Courses ${pips(p.c,NORTH.courses)}</span></span>`}</span>`}</button>`;}
+  return`<button class="cd${open?'':' lk'}" data-cr="${k}" aria-pressed="${k===WANT}"><img src="cards/${k}.jpg" alt="" decoding="async"><span class="cdt"><b>${C.n}</b>${open?`<small data-low="${k}"></small>`:''}</span>${open?'':`<span class="lkb"><strong>${LOCK}Locked</strong>${FAN[k]?`<em>${fanHow(k)}</em>`:UQ[k]?`<em>${uqHow[k]}</em>${uqList(k)}`:`<em>Shoot 4 under or better in five 9-hole rounds on 4 different courses.</em><span class="lkp"><span>Rounds ${pips(p.r,NORTH.need)}</span><span>Courses ${pips(p.c,NORTH.courses)}</span></span>`}</span>`}</button>`;}
 function deckTo(k,smooth){const d=$('.deck'),b=d&&d.querySelector(`[data-cr=${k}]`);if(b)d.scrollTo({left:b.offsetLeft-(d.clientWidth-b.offsetWidth)/2,behavior:smooth?'smooth':'instant'});}
 function deckAt(){const d=$('.deck'),m=d.scrollLeft+d.clientWidth/2;let b=null,g=1e9;for(const c of d.children){const q=Math.abs(c.offsetLeft+c.offsetWidth/2-m);if(q<g){g=q;b=c;}}return b&&b.dataset.cr;}
 function pickCourseCard(k){if(k===WANT||state!=='menu')return;setWant(k);pickFill();
@@ -1728,16 +1730,14 @@ function pickFill(){
   const C=COURSES[WANT],hk=wantHoles(),open=courseOpen(WANT),v=savedRound(),best=o=>{try{return +localStorage.getItem(o.best+LV.key)||0;}catch(e){return 0;}};
   const seg=(attr,list,on,sub)=>list.map(([k,o])=>`<button data-${attr}="${k}" aria-pressed="${k===on}">${o.n}${sub?sub(k,o):''}</button>`).join('');
   document.querySelectorAll('.cd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cr===WANT));document.querySelectorAll('[data-dot]').forEach(o=>o.classList.toggle('on',o.dataset.dot===WANT));
-  $('#pk').innerHTML=`<button class="lows" id="boardBtn" aria-label="Leaderboard, see all scores"><span class="lh"><b>Leaderboard</b><em>${C.rounds[hk].n}, ${LV.n}</em><u>See all</u></span><ol id="podium"></ol></button>
+  $('#pk').innerHTML=`<button class="lows" id="boardBtn" aria-label="Leaderboard, see all scores"><span class="lh"><b>Leaderboard</b><em>${C.rounds[hk].n}</em><u>See all</u></span><ol id="podium"></ol></button>
     <div class="row"><h3>Holes</h3><div class="levels hol" role="group" aria-label="Holes">${seg('hk',Object.entries(C.rounds),hk,(k,o)=>{const b=best(o);return`<small>${b?'Best '+vs(b-PARS[WANT][k]):'Par '+PARS[WANT][k]}</small>`;})}</div></div>
-    <div class="row"><h3>Level</h3><div class="levels" role="group" aria-label="Difficulty">${seg('lv',Object.entries(LEVELS),S.level)}</div></div>
     <div class="row"><h3>Golfer</h3>${bagLine()}</div>`;
-  $('#pf').innerHTML=`${v?`<button class="resume" data-go="resume"><b>Keep playing</b><span>${COURSES[v.c].n}<br>Hole ${v.i+1} of ${COURSES[v.c].rounds[v.k].seq.length}${v.h&&v.h.n&&!v.h.done?`, shot ${v.h.n+1}`:''}</span></button>`:''}<button class="bigPlay" id="playBtn"><b>${open?(v?'NEW ROUND':'PLAY'):'TRY IT'}</b><span>${open?`${C.n}${v?'<br>':' · '}${C.rounds[hk].n} · ${LV.n}${v?'':' · '+GF.n}`:'Locked for players: '+nLeft()}</span></button>`;$('#pf').classList.toggle('two',!!v);
+  $('#pf').innerHTML=`${v?`<button class="resume" data-go="resume"><b>Keep playing</b><span>${COURSES[v.c].n}<br>Hole ${v.i+1} of ${COURSES[v.c].rounds[v.k].seq.length}${v.h&&v.h.n&&!v.h.done?`, shot ${v.h.n+1}`:''}</span></button>`:''}<button class="bigPlay" id="playBtn"><b>${open?(v?'NEW ROUND':'PLAY'):'TRY IT'}</b><span>${open?`${C.n}${v?'<br>':' · '}${C.rounds[hk].n}${lvT()}${v?'':' · '+GF.n}`:'Locked for players: '+nLeft()}</span></button>`;$('#pf').classList.toggle('two',!!v);
   $('#loadMsg').textContent='';loadLows();$('#playBtn').onclick=playNew;$('#boardBtn').onclick=()=>showBoards(WANT,wantHoles());
   if(v)$('[data-go=resume]').onclick=()=>play({c:v.c,run:()=>{setWant(v.c);setHoles(v.k);resumeRound(v);}},'PLAY');
   const each=(a,f)=>document.querySelectorAll(`#pk [data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a])),again=q=>{pickFill();const b=$(q);if(b)b.focus({preventScroll:true});};
   each('hk',k=>{setHoles(k);again(`[data-hk=${k}]`);});
-  each('lv',k=>{setLevel(k);again(`[data-lv=${k}]`);});
   $('#vsBtn').onclick=showVs;$('#gfBtn').onclick=()=>showGolfers(()=>{showMenu();const b=$('#gfBtn');if(b)b.focus({preventScroll:true});});
 }
 /* ---------------- Daily and weekly tournaments ----------------
@@ -1764,15 +1764,15 @@ function evPick(tag,list,n){const L=list.length,b=Math.floor(n/L),mix=q=>{const 
 function evCourse7(k,m){const b=Math.floor(m/7),i=m%7,tag=EV7[k][1]+k;return i<4?evPick(tag+'A',EV7A,b*4+i):evPick(tag+'B',EV7B,b*3+i-4);}
 // ten courses in two shuffled groups of five
 function evCourseX(k,m){const b=Math.floor(m/5),g=b%2;return evPick(EVX[k][1]+k+'AB'[g],g?EVXB:EVXA,(b>>1)*5+m%5);}
-function evAt(k,n){const sy=n>=EVY[k][0],sx=n>=EVX[k][0],wz=WIPED[k+n]?'z':'',s7=n>=EV7[k][0],hf=n%6<3?0:3,c=sy?evCourseY(k,n-EVY[k][0]):sx?evCourseX(k,n-EVX[k][0]):s7?evCourse7(k,n-EV7[k][0]):evPick(k+'c'+hf,EV_COURSES.slice(hf,hf+3),Math.floor(n/6)*3+n%3),l=evPick(k+'l',EV_LV,n),R=EV_ROUNDS[k][c],h=R[holeRnd('ev-'+k+'h-'+n,0)()*R.length|0];let t='',m=n;do{t=String.fromCharCode(97+m%26)+t;m=Math.floor(m/26);}while(m);
-  return{k,n,c,l,h,id:k+n+wz,b:`${EV_PRE}${k}${wz}${sy?'y':sx?'x':s7?'n':''}${t}_${h}_${l}`};}
+function evAt(k,n){const sy=n>=EVY[k][0],sx=n>=EVX[k][0],wz=WIPED[k+n]?'z':'',s7=n>=EV7[k][0],hf=n%6<3?0:3,c=sy?evCourseY(k,n-EVY[k][0]):sx?evCourseX(k,n-EVX[k][0]):s7?evCourse7(k,n-EV7[k][0]):evPick(k+'c'+hf,EV_COURSES.slice(hf,hf+3),Math.floor(n/6)*3+n%3),l=sy?'one':evPick(k+'l',EV_LV,n),R=EV_ROUNDS[k][c],h=R[holeRnd('ev-'+k+'h-'+n,0)()*R.length|0];let t='',m=n;do{t=String.fromCharCode(97+m%26)+t;m=Math.floor(m/26);}while(m);
+  return{k,n,c,l,h,id:k+n+wz,b:`${EV_PRE}${k}${wz}${sy?'y':sx?'x':s7?'n':''}${t}_${h}_${l==='one'?'pro':l}`};}
 function evNow(k){const t=etNow(),n=k==='day'?t.day:Math.floor((t.day+3)/7),e=evAt(k,n);e.left=k==='day'?86400-t.sec:((n+1)*7-3-t.day)*86400-t.sec;return e;}
 const evLeft=s=>s>=172800?Math.floor(s/86400)+' days':s>=3600?Math.floor(s/3600)+(s<7200?' hour':' hours'):Math.max(1,Math.floor(s/60))+' min';
-const evLabel=e=>`${COURSES[e.c].n} · ${COURSES[e.c].rounds[e.h].n} · ${LEVELS[e.l].n}`,evSlot=k=>'birdie-try-evr-'+k;
+const evLabel=e=>`${COURSES[e.c].n} · ${COURSES[e.c].rounds[e.h].n}${lvT(e.l)}`,evSlot=k=>'birdie-try-evr-'+k;
 const evDoneRec=e=>{const q=store.get('birdie-try-events',{})[e.k];return q&&q.id===e.id?q:null;};
 const evSaved=e=>{const v=savedRound(evSlot(e.k));return v&&v.e===e.id&&v.c===e.c&&v.k===e.h?v:null;};
 function evStrip(){return`<div class="evs" role="group" aria-label="Tournaments">${['day','week'].map(k=>{const e=evNow(k),d=evDoneRec(e),v=!d&&evSaved(e);
-  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n} · ${evLeft(e.left)} left`}</em></button>`;}).join('')}</div>`;}
+  return`<button data-ev="${k}"><b>${EV_NAME[k]} tournament</b><span>${COURSES[e.c].n}</span><em class="${d?'ok':v?'go':''}">${d?`You: ${toPar(d.total,d.par)}`:v?`Continue, hole ${v.i+1}`:`${LEVELS[e.l].n?LEVELS[e.l].n+' · ':''}${evLeft(e.left)} left`}</em></button>`;}).join('')}</div>`;}
 function evPaint(){checkWins();const q=$('.evs');if(!q||state!=='menu')return;q.outerHTML=evStrip();evBind();}
 function evBind(){document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ensureAudio();showEvent(b.dataset.ev);});}
 setInterval(evPaint,30000);
@@ -1834,8 +1834,8 @@ function showGolfers(back,msg=''){const bag=()=>S.bag||'std';gcAt=S.golfer;state
 const bagLine=()=>`<button class="who1" id="gfBtn"><i>${FACES[S.golfer]}</i><span><b>${GOLFERS[S.golfer].n}</b><small>${GF.bag.n} · Driver ${GF.clubs[0].carry}</small></span><u>Change</u></button>`;
 function showEvent(k,msg=''){
   const e=evNow(k),d=evDoneRec(e),v=!d&&evSaved(e),n=++evReq,R=COURSES[e.c].rounds[e.h],par=PARS[e.c][e.h],g=v?v.g:S.golfer;
-  panel(`<div class="ev"><h2>${EV_NAME[k]} tournament</h2><div class="evw"><b>${COURSES[e.c].n}</b><span>${R.n} · ${R.seq.length} holes · Par ${par}</span><span><u class="lv ${e.l}">${LEVELS[e.l].n}</u> ${evLeft(e.left)} left</span></div>
-    ${courseOpen(e.c)?'':`<p class="evr evn"><b>Try ${COURSES[e.c].n} ${e.k==="week"?"this week":"today"}.</b> It's locked the rest of the time. ${FAN[e.c]?fanHow(e.c):UQ[e.c]?uqHow[e.c]+' Pro or Tour.':`Yours so far: ${nLeft(e.c)}.`}</p>`}
+  panel(`<div class="ev"><h2>${EV_NAME[k]} tournament</h2><div class="evw"><b>${COURSES[e.c].n}</b><span>${R.n} · ${R.seq.length} holes · Par ${par}</span><span>${LEVELS[e.l].n?`<u class="lv ${e.l}">${LEVELS[e.l].n}</u> `:''}${evLeft(e.left)} left</span></div>
+    ${courseOpen(e.c)?'':`<p class="evr evn"><b>Try ${COURSES[e.c].n} ${e.k==="week"?"this week":"today"}.</b> It's locked the rest of the time. ${FAN[e.c]?fanHow(e.c):UQ[e.c]?uqHow[e.c]:`Yours so far: ${nLeft(e.c)}.`}</p>`}
     ${d?`<div class="evd"><span>Your score</span><b>${toPar(d.total,d.par)}</b><span>${d.total} strokes. That was your one try. ${louUnlocked()?'':`If you're in first when it ends, you unlock Big Lou. `}The next one starts in ${evLeft(e.left)}.</span>${k==='day'&&!mayUnlocked()?`<span class="mayp"><i>${FACES.may}</i>${dailies().length} of ${MAY_NEED} dailies toward Mama May</span>`:''}</div>`
     :`<p class="evr">${v?`You're on hole ${v.i+1} of ${R.seq.length}. Your round is saved, but it has to be finished before time runs out.`:'<b>You get one try.</b> Everyone plays the same pins and wind. You can stop and come back, but you can\'t start over.'+(louUnlocked()?'':' <b>Win it to unlock Big Lou.</b>')}</p>
     ${v?'':bagLine()}
@@ -1880,9 +1880,9 @@ function popFan(k){const p=document.createElement('div'),how=FAN_FROM[k]?`Your r
   p.innerHTML=`<div class="panel win"><h2>You unlocked ${COURSES[k].n}!</h2><img class="npic" src="cards/${k}.jpg" alt=""><div class="course">${how}${nx?` Shoot 3 under here to open ${COURSES[nx].n}.`:''}</div><div class="actions"><button class="btn primary" id="popX">See the course</button></div></div>`;
   document.body.appendChild(p);sfx('fan');$('#popX').onclick=()=>{closePop();setWant(k);showMenu();};$('#popX').focus();}
 // once, and only for people who have played before
-const NEWS='h2h1';
+const NEWS='one1';
 function popNews(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',"What's new");
-  p.innerHTML=`<div class="panel win"><h2>What's new</h2><div class="course" style="text-align:left;line-height:1.45"><p style="margin:0 0 9px"><b>Head-to-head.</b> Take on a computer golfer, shot by shot. Beat Pip, Mama May and Big Lou over 18 holes on their home courses to win clubs.</p><p style="margin:0 0 9px"><b>Three club sets to win.</b> Bushwhacker, Control and Big Sticks. Each one helps you somewhere and costs you somewhere else.</p><p style="margin:0 0 9px"><b>Golfers have strengths and weaknesses.</b> Tap Change next to your golfer to see their ratings and badges.</p><p style="margin:0"><b>Speed up.</b> Once you hit, tap SPEED UP to get to the next shot faster.</p></div><div class="actions"><button class="btn primary" id="popX">Got it</button></div></div>`;
+  p.innerHTML=`<div class="panel win"><h2>What's new</h2><div class="course" style="text-align:left;line-height:1.45"><p style="margin:0 0 9px"><b>One difficulty.</b> Casual, Pro and Tour are now one game. The swing bar works like Casual. Wind, pins and greens change from hole to hole, and some are tough.</p><p style="margin:0 0 9px"><b>New leaderboards.</b> Everyone starts fresh on the same game.</p><p style="margin:0"><b>Three new courses to unlock.</b> Reef Run, Haunted Hollow and Village Green. Swipe to each one to see how to open it.</p></div><div class="actions"><button class="btn primary" id="popX">Got it</button></div></div>`;
   document.body.appendChild(p);$('#popX').onclick=()=>{closePop();setTimeout(checkWins,500);};$('#popX').focus();}
 const playedBefore=()=>{try{return Object.keys(localStorage).some(k=>/^birdie-(rush|try)-(best|events|stats)/.test(k));}catch(e){return false;}};
 function popNorth(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','You unlocked Northgate Acres');
@@ -1900,7 +1900,7 @@ function evDone(total){popBoard(S.ev.b,`${EV_NAME[S.ev.k]} tournament · ${evLab
 const FORM=null;
 const GAME_URL='https://rmparker39.github.io/birdie-rush-golf/';
 const T_ROUNDS=[['maple','front'],['maple','back'],['maple','full'],['willow','red'],['willow','blue'],['willow','gold'],['willow','redblue'],['willow','bluegold'],['willow','goldred'],['juniper','front'],['juniper','back'],['juniper','full'],['pussycat','front'],['pussycat','back'],['pussycat','full'],['bluff','front'],['bluff','back'],['bluff','full'],['buccaneer','front'],['buccaneer','back'],['buccaneer','full'],['lava','nine'],['mesa','nine'],['frost','nine']];
-const T_LV=['casual','pro','tour'],T_ABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',T_SEEDS=1<<17;
+const T_LV=['casual','pro','tour','one'],T_ABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',T_SEEDS=1<<17;
 function hash32(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;return h>>>0;}
 function makeCode(c,k,l){const ri=T_ROUNDS.findIndex(q=>q[0]===c&&q[1]===k),n0=((Math.random()*T_SEEDS|0)*64+ri)*4+T_LV.indexOf(l);let n=n0,t='';for(let i=0;i<5;i++){t=T_ABC[n%32]+t;n=Math.floor(n/32);}return t.slice(0,3)+'-'+t.slice(3)+T_ABC[hash32(t)%32];}
 function readCode(v){const t=String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length!==6||[...t].some(x=>!T_ABC.includes(x))||T_ABC[hash32(t.slice(0,5))%32]!==t[5])return null;
@@ -1910,7 +1910,7 @@ let TOUR={name:'',list:[]};try{const v=JSON.parse(localStorage.getItem('birdie-t
 const saveTour=()=>{try{localStorage.setItem('birdie-try-tour',JSON.stringify(TOUR));}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
-const tLabel=t=>{const q=readCode(t.code);return`${COURSES[q.c].n} · ${COURSES[q.c].rounds[q.k].n} · ${LEVELS[q.l].n}`;};
+const tLabel=t=>{const q=readCode(t.code);return`${COURSES[q.c].n} · ${COURSES[q.c].rounds[q.k].n}${lvT(q.l)}`;};
 const toPar=(n,p)=>n===p?'E':(n>p?'+':'')+(n-p),tScore=t=>{const q=readCode(t.code),n=t.s.reduce((a,b)=>a+b,0);return`${toPar(n,PARS[q.c][q.k])} (${n})`;};
 function tPayload(t){const q=readCode(t.code),p=[t.code,PARS[q.c][q.k],GOLFERS[t.g].n,t.r||0,t.s.join('-')].join('.');return p+'.'+hash32(p+'|'+tLabel(t)+'|birdie').toString(36).slice(-5).padStart(5,'0');}
 function submitLink(t){if(!FORM)return'';const u=FORM.url+'?usp=pp_url&'+[[FORM.name,t.name],[FORM.score,`${tScore(t)} · ${tLabel(t)}`],[FORM.data,tPayload(t)]].map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
@@ -1945,11 +1945,11 @@ function playTour(t,fresh){const q=readCode(t.code);
   if(!$('#loadMsg')){const m=$('#tMsg');if(m)m.id='loadMsg';}
   pickCourse(q.c,()=>{if(fresh)TOUR.list.unshift(t);else if(t.open)t.r=(t.r||0)+1;
     setLevel(q.l);setGolfer(t.g);S.round=q.k;S.t=t;S.scores=t.s.slice();S.ps=fresh?Math.round(RD().seq.length/9*6*LV.ps):clamp(+t.p||0,0,12);startHole(t.s.length);});}
-function showMake(c=S.course,k,l=S.level,code){
+function showMake(c=S.course,k,l='one',code){
   const R=COURSES[c].rounds;k=R[k]?k:Object.keys(R)[0];const seg=(a,list,on)=>list.map(([x,o])=>`<button data-${a}="${x}" aria-pressed="${x===on}">${o.n}</button>`).join('');
-  const inv=code?`Birdie Rush Golf tournament: ${COURSES[c].n}, ${R[k].n}, ${LEVELS[l].n}. Code ${code}. ${GAME_URL}#t-${code}`:'';
+  const inv=code?`Birdie Rush Golf tournament: ${COURSES[c].n}, ${R[k].n}. Code ${code}. ${GAME_URL}#t-${code}`:'';
   panel(`<h2>Make a tournament</h2>
-    <div class="levels two crs" role="group" aria-label="Course">${seg('mc',Object.entries(COURSES),c)}</div><div class="levels two" role="group" aria-label="Holes">${seg('mk',Object.entries(R),k)}</div><div class="levels" role="group" aria-label="Difficulty">${seg('ml',Object.entries(LEVELS),l)}</div>
+    <div class="levels two crs" role="group" aria-label="Course">${seg('mc',Object.entries(COURSES),c)}</div><div class="levels two" role="group" aria-label="Holes">${seg('mk',Object.entries(R),k)}</div>
     ${code?`<div class="code" id="tCodeOut">${code}</div><p id="tInv">${inv}</p>`:'<p>Everyone who enters your code plays these holes with the same pins and wind.</p>'}
     <div class="actions"><button class="btn" id="tBack">Back</button>${code?'<button class="btn" id="tPlay">Play it</button><button class="btn primary" id="tCopy">Copy invite</button>':'<button class="btn primary" id="tNew">Get a code</button>'}</div>`);
   const on=(a,f)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a]));
@@ -1974,7 +1974,7 @@ function signIn(){const a=store.get('birdie-rush-auth',null);if(a&&a.id&&a.exp>D
     store.set('birdie-rush-auth',n);return n;}finally{signing=null;}})();}
 const enc=v=>typeof v==='number'?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:{stringValue:String(v)};
 const dec=v=>v.integerValue!==undefined?+v.integerValue:v.arrayValue?(v.arrayValue.values||[]).map(dec):v.timestampValue||v.stringValue||'';
-const boardId=(c,k,l)=>`${c}two_${k}_${l}`;
+const boardId=(c,k,l)=>l==='one'?`${c}three_${k}_pro`:`${c}two_${k}_${l}`;   // the database only takes casual, pro or tour at the end of a name
 async function sendScore(e){const a=await signIn();const{b,...f}=e;
   await post(FSU+':commit',{writes:[{update:{name:`${FS}/boards/${b}/scores/${a.uid}`,fields:Object.fromEntries(Object.entries(f).map(([k,v])=>[k,enc(v)]))},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]},a.id);}
 async function readBoard(b,max=100){const j=await post(`${FSU}/boards/${b}:runQuery`,{structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'total'},direction:'ASCENDING'}],limit:max}});const rt=j.find(q=>q.readTime);if(rt){const k=Date.parse(rt.readTime)-Date.now();if(isFinite(k))SKEW=Math.abs(k)>90000?k:0;}
@@ -1990,7 +1990,7 @@ const sameLen=c=>{const n=COURSES[WANT].rounds[wantHoles()].seq.length,a=Object.
 // best score to par on a course over 9 (or 18) holes, whichever length is picked
 function courseLow(c){let b=null,seen=false;for(const k of sameLen(c)){const l=lowList(c,k);if(!l)continue;seen=true;if(l[0]){const d=l[0].s-PARS[c][k];if(!b||d<b.d)b={d,n:l[0].n};}}return b||(seen?0:null);}
 let lowFail=false;
-function paintLows(){if(!$('.pick'))return;
+function paintLows(){if(!$('.pick')||!$('#podium'))return;
   for(const c in COURSES){const e=$(`[data-low=${c}]`),q=courseLow(c);if(e)e.innerHTML=q?`Low <b>${toPar(q.d,0)}</b> ${esc(q.n)}`:q===0?'No scores yet':lowFail?'Scores offline':'…';}
   const k=wantHoles(),l=lowList(WANT,k),p=PARS[WANT][k];
   $('#podium').innerHTML=l&&l.length?l.map((q,i)=>`<li><i>${1+l.findIndex(z=>z.s===q.s)}</i><span>${esc(q.n)}</span><b>${toPar(q.s,p)}</b></li>`).join(''):`<li class="none">${l?'No scores yet. Yours could be first.':lowFail?"Scores didn't load. Check your connection.":'Loading scores…'}</li>`;}
@@ -2017,12 +2017,12 @@ function askName(done){const p=document.createElement('div');p.id='pop';p.setAtt
   p.innerHTML=`<div class="panel tour"><h2>Join the leaderboard</h2><label for="nm">Name or nickname. Everyone who plays can see it.</label><input id="nm" maxlength="20" autocomplete="nickname"><div class="actions"><button class="btn" id="nmNo">Not now</button><button class="btn primary" id="nmOk">Post my score</button></div></div>`;document.body.appendChild(p);$('#nm').focus();
   const ok=()=>{const v=$('#nm').value.replace(/\s+/g,' ').trim().slice(0,20);if(!v){$('#nm').focus();return;}store.set('birdie-try-name',v);p.remove();done&&done();};
   $('#nmOk').onclick=ok;$('#nm').onkeydown=e=>{if(e.key==='Enter')ok();};$('#nmNo').onclick=()=>p.remove();}
-function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('2-')){later(.6,()=>toast('','Started on the old version, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n} · ${LV.n}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.tag});
+function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('3-')){later(.6,()=>toast('','Started before the change to one difficulty, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n}${lvT()}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.tag});
   const go=()=>popBoard(b,title,total);onlineName()?go():askName(go);}
 let boardReq=0;
-async function showBoards(c=S.course,k,l=S.level){
+async function showBoards(c=S.course,k,l='one'){
   const R=COURSES[c].rounds;k=R[k]?k:Object.keys(R).find(q=>R[q].seq.length===18)||Object.keys(R)[0];const n=++boardReq,seg=(a,list,on)=>list.map(([x,o])=>`<button data-${a}="${x}" aria-pressed="${x===on}">${o.n}</button>`).join('');
-  panel(`<h2>Leaderboards</h2><div class="levels two crs" role="group" aria-label="Course">${seg('bc',Object.entries(COURSES),c)}</div><div class="levels two" role="group" aria-label="Holes">${seg('bk',Object.entries(R),k)}</div><div class="levels" role="group" aria-label="Difficulty">${seg('bl',Object.entries(LEVELS),l)}</div>
+  panel(`<h2>Leaderboards</h2><div class="levels two crs" role="group" aria-label="Course">${seg('bc',Object.entries(COURSES),c)}</div><div class="levels two" role="group" aria-label="Holes">${seg('bk',Object.entries(R),k)}</div>
     <ol class="board full" aria-live="polite"><li class="wait">Loading…</li></ol><div class="actions"><button class="btn" id="bName">${onlineName()?'Playing as '+esc(onlineName()):'Set your name'}</button><button class="btn primary" id="bBack">Back</button></div>`);
   const on=(a,f)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a]));on('bc',x=>showBoards(x,k,l));on('bk',x=>showBoards(c,x,l));on('bl',x=>showBoards(c,k,x));
   $('#bBack').onclick=()=>{boardReq++;showMenu();};$('#bName').onclick=()=>{askName(()=>showBoards(c,k,l));$('#nm').value=onlineName();$('#nmOk').textContent='Save';};
@@ -2041,7 +2041,7 @@ function startHole(i,keep){if(CEL.on){CEL.end=()=>{};celEnd();}   // i = positio
   trailCount=0;trailGeo.setDrawRange(0,0);
   state='intro';introT=0;
   const first=!S.seenHelp;
-  $('#banner').innerHTML=`<div class="h">${CR.nines.length>2?CR.nines[Math.floor(S.holeIdx/9)]:'HOLE'} ${CR.num(S.holeIdx)}</div><div class="n">${hole.name}</div><div class="d">Par ${hole.par} · ${hole.yards} yards · ${LV.n}</div>${hole.tip?`<div class="d" style="max-width:290px;margin:8px auto 0;line-height:1.35;color:#ffe9a8">${hole.tip}</div>`:''}${S.ev?`<div class="n evt">${EV_NAME[S.ev.k]} tournament</div>`:''}${S.h?`<div class="n evt">${vsLine()}</div>`:''}${S.strokes?`<div class="n">Your ${ord(S.strokes+1)} shot</div>`:''}`+
+  $('#banner').innerHTML=`<div class="h">${CR.nines.length>2?CR.nines[Math.floor(S.holeIdx/9)]:'HOLE'} ${CR.num(S.holeIdx)}</div><div class="n">${hole.name}</div><div class="d">Par ${hole.par} · ${hole.yards} yards${lvT()}</div>${hole.tip?`<div class="d" style="max-width:290px;margin:8px auto 0;line-height:1.35;color:#ffe9a8">${hole.tip}</div>`:''}${S.ev?`<div class="n evt">${EV_NAME[S.ev.k]} tournament</div>`:''}${S.h?`<div class="n evt">${vsLine()}</div>`:''}${S.strokes?`<div class="n">Your ${ord(S.strokes+1)} shot</div>`:''}`+
     (false?`<ol><li><b>Drag</b> anywhere to aim.</li><li>Tap <b>SWING</b> to start, tap again to lock <b>power</b>.</li><li>Tap a third time as the marker crosses the <b>green zone</b>. Putts are just two taps.</li></ol>`:'')+`<button class="tee">${S.strokes?'CONTINUE':tourDue()?'NEXT':'TEE OFF'}</button>`;
   $('#banner').hidden=false;$('#scorecard').hidden=true;document.body.classList.remove('menu');S.introAt=performance.now();$('#banner .tee').onclick=userStart;
   reticle.visible=aimLine.visible=tag.visible=false;
@@ -2292,7 +2292,7 @@ function showCard(){
   
   if(S.t){S.t.s=S.scores.slice(0,S.pos+1);S.t.p=S.ps;S.t.open=0;if(last)S.t.done=1;saveTour();}
   if(last&&S.ev){evRecord(tS);saveRound(null);}else if(last){if(!S.t)saveRound(null);best=bestOf(S.round);if(!best||tS<best){best=tS;try{localStorage.setItem(R.best+LV.key,tS);}catch(e){}}}
-  $('#scorecard').innerHTML=`<div class="panel"><h2>${last?'Round complete':'Scorecard'}</h2><div class="course">${S.ev?EV_NAME[S.ev.k]+' tournament · ':''}${S.t?'Tournament '+S.t.code+' · ':''}${COURSE} · ${R.n} · ${LV.n} · ${GF.n}</div>
+  $('#scorecard').innerHTML=`<div class="panel"><h2>${last?'Round complete':'Scorecard'}</h2><div class="course">${S.ev?EV_NAME[S.ev.k]+' tournament · ':''}${S.t?'Tournament '+S.t.code+' · ':''}${COURSE} · ${R.n}${lvT()} · ${GF.n}</div>
   ${nine(0)+(full?nine(9):'')}
   <div class="tot"><span class="best">${best?`Best round: ${best}`:'Circle = birdie · Square = bogey'}</span><b>${full&&tS?`<small>${tS}</small> `:''}${totalStr()}</b></div>${last&&nNote===S.rid?`<div class="won nw"><i><img src="cards/summit.jpg" alt=""></i><div><b>${nOpen()?'Northgate Acres is unlocked!':'Counts toward Northgate Acres'}</b>${nOpen()?'You can play it from the first screen.':nLeft(NORTH.c)}</div></div>`:''}${last?uqNote():''}
   <div class="actions">${last?'':`<button class="btn" id="againBtn">Save and go home</button>`}${last&&!S.t&&!S.ev?'<button class="btn" id="menuBtn">Menu</button>':''}${last&&S.t?submitLink(S.t):''}<button class="btn${last&&S.t?'':' primary'}" id="cardBtn">${last?(S.ev?'See leaderboard':S.t?'Done':'Play again'):'Next hole'}</button></div></div>`;bindSubmit();
@@ -2388,11 +2388,11 @@ function vsCard(){state='card';$('#toast').innerHTML='';document.body.classList.
   const d=vsSum(S.scores)-vsSum(h.os),how=h.mode==='match'?(vsLeft()?`${Math.abs(u)} and ${vsLeft()}`:u?`${Math.abs(u)} up`:''):`${vsSum(S.scores)} to ${vsSum(h.os)}`;
   const t=over?(w>0?'You win!':w<0?`${oName()} wins`:h.mode==='match'?'Match halved':'Tied match'):res>0?'You win the hole':res<0?`${oName()} wins the hole`:'Hole halved';
   const q=vsRec()[h.ai0+'.'+h.og]||[0,0,0];
-  $('#scorecard').innerHTML=`<div class="panel"><h2>${t}</h2><div class="course">${over&&how?`<b class="vsh">${how}</b> · `:''}${h.pz?'Prize match · ':''}${h.mode==='match'?'Match play':'Stroke play'} · ${AI[h.ai0].n} ${oName()} · ${COURSE}, ${LV.n}</div>${nine(0)+(full?nine(9):'')}
+  $('#scorecard').innerHTML=`<div class="panel"><h2>${t}</h2><div class="course">${over&&how?`<b class="vsh">${how}</b> · `:''}${h.pz?'Prize match · ':''}${h.mode==='match'?'Match play':'Stroke play'} · ${AI[h.ai0].n} ${oName()} · ${COURSE}${lvT()}</div>${nine(0)+(full?nine(9):'')}
   <div class="tot"><span class="best">${over?`Your record against ${AI[h.ai0].n} ${oName()}: ${q[0]} won, ${q[1]} lost${q[2]?`, ${q[2]} tied`:''}`:vsLine()+` of ${n}`}</span></div>
   <div class="actions">${over?'<button class="btn" id="menuBtn">Menu</button>':'<button class="btn" id="againBtn">Save and go home</button>'}<button class="btn primary" id="cardBtn">${over?'Rematch':'Next hole'}</button></div></div>`;
   $('#scorecard').hidden=false;updateHUD();if(over&&w>0)sfx('fan');
-  $('#cardBtn').onclick=()=>{ensureAudio();if(!over){startHole(S.pos+1);return;}vsStart({c:S.course,k:S.round,l:S.level,g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og,pz:h.pz});};
+  $('#cardBtn').onclick=()=>{ensureAudio();if(!over){startHole(S.pos+1);return;}vsStart({c:S.course,k:S.round,l:'one',g:h.me.g,y:h.me.bag,mode:h.mode,ai:h.ai0,og:h.og,pz:h.pz});};
   const m=$('#menuBtn')||$('#againBtn');m.onclick=()=>backdrop();$('#cardBtn').focus();}
 function vsHome(){const was=!$('#banner').hidden,box=$('#scorecard');$('#banner').hidden=true;
   box.innerHTML=`<div class="panel quit" role="dialog" aria-label="Leave this match"><h2>Leave this match?</h2><p>Your match is saved. When you come back, you start this hole over.</p><button class="bigPlay" id="qStay"><b>Keep playing</b></button><button class="btn" id="qHome">Save and go home</button><button class="btn" id="qEnd">Give up the match</button></div>`;box.hidden=false;
@@ -2412,11 +2412,11 @@ function showVs(){const P=vsPick(),v=vsSaved(),up=prizeUp(P),pz=up&&!P.fun,cid=p
     <h3>How good</h3><div class="levels" role="group" aria-label="How good the computer is">${seg('ai',Object.entries(AI).map(([k,o])=>[k,o.n]),P.ai)}</div><p class="vsd">${AI[P.ai].d}${q?` Your record: ${q[0]} won, ${q[1]} lost${q[2]?`, ${q[2]} tied`:''}.`:''}</p>
     <h3>Format</h3><div class="levels two" role="group" aria-label="Format">${seg('mode',[['match','Match play'],['stroke','Stroke play']],P.mode)}</div><p class="vsd">${P.mode==='match'?'Win the most holes.':'Fewest total strokes wins.'}</p>
     <h3>You</h3>${bagLine()}<div class="lvd" id="loadMsg" aria-live="polite"></div></div>
-    <div class="foot"><button class="bigPlay" id="vsGo"${open?'':' disabled'}><b>${v?'NEW MATCH':'START'}</b><span>${C.n} · ${C.rounds[hk].n} · ${LV.n}</span></button></div></div>`;
+    <div class="foot"><button class="bigPlay" id="vsGo"${open?'':' disabled'}><b>${v?'NEW MATCH':'START'}</b><span>${C.n} · ${C.rounds[hk].n}${lvT()}</span></button></div></div>`;
   for(const a of['og','ai','mode','fun'])document.querySelectorAll(`.vsp [data-${a}]`).forEach(b=>b.onclick=()=>{const g=b.dataset[a];if(a==='og'&&!oppOpen(g)){const q=LADDER[LADDER.indexOf(g)-1];$('#pzl').textContent=`Beat ${GOLFERS[q].n} over 18 holes at ${homeN(q)} to play ${GOLFERS[g].n}.`;return;}set(a,g);});
   $('#gfBtn').onclick=()=>showGolfers(showVs);$('#vsBack').onclick=showMenu;
   const go=(c,run,b)=>{ensureAudio();b.disabled=true;loadCourse(c,()=>{if(state!=='menu'||!$('.vsp'))return;run();},()=>{b.disabled=false;$('#loadMsg').textContent=`${COURSES[c].n} didn't load. Check your connection.`;});};
-  $('#vsGo').onclick=e=>go(cid,()=>{setCourse(cid);vsStart({pz,k:hk,l:S.level,g:S.golfer,y:S.bag||'std',mode:P.mode,ai:P.ai,og:P.og});},e.currentTarget);
+  $('#vsGo').onclick=e=>go(cid,()=>{setCourse(cid);vsStart({pz,k:hk,l:'one',g:S.golfer,y:S.bag||'std',mode:P.mode,ai:P.ai,og:P.og});},e.currentTarget);
   if(v)$('#vsRes').onclick=e=>go(v.c,()=>{setCourse(v.c);vsStart({k:v.k,l:v.l,g:v.g,y:v.y,mode:v.mode,ai:v.ai,og:v.og,pz:v.pz,v});},e.currentTarget);}
 
 /* ---------------- Input ---------------- */
@@ -2695,7 +2695,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
-{let k;try{k=localStorage.getItem('birdie-try-level');}catch(e){}setLevel(k||'casual');}
+setLevel('one');
 importOld();if(!TIPS.off&&!TIPS.on){try{if(Object.keys(localStorage).some(k=>/^birdie-(rush|try)-best/.test(k))){TIPS.off=1;saveTips();}}catch(e){}}flushScores().catch(()=>{});setGolfer('pip');drawSpin();S.round='front';setCourseQuiet();backdrop();
 later(.05,openInvite);
 function setCourseQuiet(){let k='maple';try{k=localStorage.getItem('birdie-try-course')||k;}catch(e){}if(!COURSES[k])k='maple';setCourse('maple');setWant(k);if(COURSES[k].file)later(.1,()=>loadCourse(k,()=>{if(WANT!==k||state!=='menu'||$('.tour'))return;setCourse(k);backdrop();},()=>{}));}
