@@ -1585,7 +1585,8 @@ function pickGolfer(k){setGolfer(k);try{localStorage.setItem('birdie-try-golfer'
 const SAVE='birdie-try-round',RD=()=>CR.rounds[S.round];
 const saveKey=()=>S.ev?evSlot(S.ev.k):SAVE;
 const saveRound=v=>{if(S.h)return;try{if(v&&S.ev)v.e=S.ev.id;v?localStorage.setItem(saveKey(),JSON.stringify(v)):localStorage.removeItem(saveKey());}catch(e){}};
-const bestOf=k=>{try{return +localStorage.getItem(CR.rounds[k].best+LV.key)||0;}catch(e){return 0;}};
+const bestAny=b=>{let m=0;for(const L in LEVELS){let v=0;try{v=+localStorage.getItem(b+LEVELS[L].key)||0;}catch(e){}if(v&&(!m||v<m))m=v;}return m;};
+const bestOf=k=>bestAny(CR.rounds[k].best);
 const parOf=q=>q.reduce((t,i)=>t+HOLES[i].par,0),sumOf=(a,n)=>{let t=0;for(let i=a;i<a+n;i++)t+=S.scores[i]||0;return t;};
 // a saved round: course, round, level, position, scores so far, power shots left
 function savedRound(key=saveKey()){try{const v=JSON.parse(localStorage.getItem(key));if(!v)return null;if(!v.c){const a=v.k==='back'?9:0;v.c='maple';v.s=v.s.slice(a);v.i-=a;}
@@ -1667,7 +1668,7 @@ const playNew=()=>play({c:WANT,run:()=>{setCourse(WANT);startRound(wantHoles());
 function pickCourse(id,then){if(COURSES[id].holes){setCourse(id);then();return;}
   const m=$('#loadMsg');if(m)m.textContent=`Loading ${COURSES[id].n}…`;
   loadCourse(id,()=>{setCourse(id);then();},()=>{const m=$('#loadMsg');if(m)m.textContent=`${COURSES[id].n} didn't load. Check your connection and tap it again.`;});}
-function startRound(k){S.t=S.h=null;S.ev=null;setLevel('one');setGolfer(S.golfer);S.rid='3-'+Math.random().toString(36).slice(2,10);S.round=k;S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);startHole(0);}
+function startRound(k){S.t=S.h=null;S.ev=null;setLevel('one');setGolfer(S.golfer);S.rid='2-'+Math.random().toString(36).slice(2,10);S.round=k;S.scores=[];S.ps=Math.round(RD().seq.length/9*6*LV.ps);startHole(0);}
 function resumeRound(v){S.t=S.h=null;S.ev=null;S.rid=v.r||Math.random().toString(36).slice(2,10);pickCourse(v.c,()=>{setLevel(v.l);S.bag=v.y||'std';setGolfer(v.g||'pip',true);S.round=v.k;S.scores=v.s.slice();S.ps=clamp(+v.p||0,0,12);S.seenHelp=true;startHole(v.i,v.h);if(v.h&&v.h.done){S.strokes=S.scores[v.i]=v.h.done;$('#banner').hidden=true;showCard();}});}
 let ST_LV='all';
 const vs=n=>n===0?'E':(n>0?'+':'')+n,vs1=n=>Math.abs(n)<.05?'E':(n>0?'+':'')+n.toFixed(1);
@@ -1727,7 +1728,7 @@ function pickScreen(box){
 // everything that changes with a choice; the cards stay put so swiping stays smooth
 function pickFill(){
   if(!$('#pk'))return;
-  const C=COURSES[WANT],hk=wantHoles(),open=courseOpen(WANT),v=savedRound(),best=o=>{try{return +localStorage.getItem(o.best+LV.key)||0;}catch(e){return 0;}};
+  const C=COURSES[WANT],hk=wantHoles(),open=courseOpen(WANT),v=savedRound(),best=o=>bestAny(o.best);
   const seg=(attr,list,on,sub)=>list.map(([k,o])=>`<button data-${attr}="${k}" aria-pressed="${k===on}">${o.n}${sub?sub(k,o):''}</button>`).join('');
   document.querySelectorAll('.cd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cr===WANT));document.querySelectorAll('[data-dot]').forEach(o=>o.classList.toggle('on',o.dataset.dot===WANT));
   $('#pk').innerHTML=`<button class="lows" id="boardBtn" aria-label="Leaderboard, see all scores"><span class="lh"><b>Leaderboard</b><em>${C.rounds[hk].n}</em><u>See all</u></span><ol id="podium"></ol></button>
@@ -1882,7 +1883,7 @@ function popFan(k){const p=document.createElement('div'),how=FAN_FROM[k]?`Your r
 // once, and only for people who have played before
 const NEWS='one1';
 function popNews(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label',"What's new");
-  p.innerHTML=`<div class="panel win"><h2>What's new</h2><div class="course" style="text-align:left;line-height:1.45"><p style="margin:0 0 9px"><b>One difficulty.</b> Casual, Pro and Tour are now one game. The swing bar works like Casual. Wind, pins and greens change from hole to hole, and some are tough.</p><p style="margin:0 0 9px"><b>New leaderboards.</b> Everyone starts fresh on the same game.</p><p style="margin:0"><b>Three new courses to unlock.</b> Reef Run, Haunted Hollow and Village Green. Swipe to each one to see how to open it.</p></div><div class="actions"><button class="btn primary" id="popX">Got it</button></div></div>`;
+  p.innerHTML=`<div class="panel win"><h2>What's new</h2><div class="course" style="text-align:left;line-height:1.45"><p style="margin:0 0 9px"><b>One difficulty.</b> Casual, Pro and Tour are now one game. The swing bar works like Casual. Wind, pins and greens change from hole to hole, and some are tough.</p><p style="margin:0 0 9px"><b>One leaderboard per course.</b> No scores were lost. Your best from any level carried over.</p><p style="margin:0"><b>Three new courses to unlock.</b> Reef Run, Haunted Hollow and Village Green. Swipe to each one to see how to open it.</p></div><div class="actions"><button class="btn primary" id="popX">Got it</button></div></div>`;
   document.body.appendChild(p);$('#popX').onclick=()=>{closePop();setTimeout(checkWins,500);};$('#popX').focus();}
 const playedBefore=()=>{try{return Object.keys(localStorage).some(k=>/^birdie-(rush|try)-(best|events|stats)/.test(k));}catch(e){return false;}};
 function popNorth(){const p=document.createElement('div');p.id='pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','You unlocked Northgate Acres');
@@ -1974,11 +1975,18 @@ function signIn(){const a=store.get('birdie-rush-auth',null);if(a&&a.id&&a.exp>D
     store.set('birdie-rush-auth',n);return n;}finally{signing=null;}})();}
 const enc=v=>typeof v==='number'?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:{stringValue:String(v)};
 const dec=v=>v.integerValue!==undefined?+v.integerValue:v.arrayValue?(v.arrayValue.values||[]).map(dec):v.timestampValue||v.stringValue||'';
-const boardId=(c,k,l)=>l==='one'?`${c}three_${k}_pro`:`${c}two_${k}_${l}`;   // the database only takes casual, pro or tour at the end of a name
+const boardId=(c,k,l)=>`${c}two_${k}_${l==='one'?'pro':l}`;   // new scores go on the old Pro board; readBoard shows all three together
 async function sendScore(e){const a=await signIn();const{b,...f}=e;
   await post(FSU+':commit',{writes:[{update:{name:`${FS}/boards/${b}/scores/${a.uid}`,fields:Object.fromEntries(Object.entries(f).map(([k,v])=>[k,enc(v)]))},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]},a.id);}
-async function readBoard(b,max=100){const j=await post(`${FSU}/boards/${b}:runQuery`,{structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'total'},direction:'ASCENDING'}],limit:max}});const rt=j.find(q=>q.readTime);if(rt){const k=Date.parse(rt.readTime)-Date.now();if(isFinite(k))SKEW=Math.abs(k)>90000?k:0;}
-  return j.filter(q=>q.document).map(q=>{const o={uid:q.document.name.split('/').pop()};for(const k in q.document.fields)o[k]=dec(q.document.fields[k]);return o;}).sort((x,y)=>x.total-y.total||(x.at<y.at?-1:1));}
+const isCourseBoard=b=>{const m=/^([a-z]+)two_([a-z]+)_(casual|pro|tour)$/.exec(b);return m&&COURSES[m[1]]&&COURSES[m[1]].rounds[m[2]]?m[1]+'two_'+m[2]+'_':'';};
+const byScore=(x,y)=>x.total-y.total||(x.at<y.at?-1:1);
+// Casual and Tour hardly change any more, so the top-3 lookups for the opening screen keep them for a day
+let OLDB=store.get('birdie-try-oldb',{});if(!OLDB||typeof OLDB!=='object')OLDB={};
+async function readOld(b,max){const o=OLDB[b];if(max<=3&&o&&Date.now()-o.t<864e5&&Array.isArray(o.l))return o.l;const l=await readOne(b,max);if(max<=3){OLDB[b]={t:Date.now(),l:l.map(({uid,name,total,par,golfer,at})=>({uid,name,total,par,golfer,at}))};store.set('birdie-try-oldb',OLDB);}return l;}
+async function readBoard(b,max=100){const p=isCourseBoard(b);if(!p)return readOne(b,max);const all=await Promise.all(['casual','pro','tour'].map(l=>p+l===b?readOne(b,max):readOld(p+l,max)));
+  const seen=new Set();return all.flat().sort(byScore).filter(q=>!seen.has(q.uid)&&seen.add(q.uid)).slice(0,max);}
+async function readOne(b,max=100){const j=await post(`${FSU}/boards/${b}:runQuery`,{structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'total'},direction:'ASCENDING'}],limit:max}});const rt=j.find(q=>q.readTime);if(rt){const k=Date.parse(rt.readTime)-Date.now();if(isFinite(k))SKEW=Math.abs(k)>90000?k:0;}
+  return j.filter(q=>q.document).map(q=>{const o={uid:q.document.name.split('/').pop()};for(const k in q.document.fields)o[k]=dec(q.document.fields[k]);return o;}).sort(byScore);}
 /* Only improvements are sent. Anything that fails (no signal) waits here and goes out next time the game opens. */
 const onlineName=()=>store.get('birdie-try-name','')||'';
 function queueScore(e){const q=store.get('birdie-try-outbox',[]).filter(x=>x.b!==e.b||x.total<e.total);if(!q.some(x=>x.b===e.b))q.push(e);store.set('birdie-try-outbox',q);}
@@ -1998,7 +2006,7 @@ function loadLows(){paintLows();let again=false;const jobs=[];for(const c in COU
     lowBusy[b]=1;jobs.push(readBoard(b,3).then(l=>{LOWS[b]={t:Date.now(),l:l.slice(0,3).map(q=>({n:String(q.name||'').slice(0,20),s:+q.total||0}))};lowFail=false;},()=>{lowFail=true;}).then(()=>{delete lowBusy[b];if(lowDirty[b]){delete lowDirty[b];if(LOWS[b])LOWS[b].t=0;again=true;}}));}
   if(jobs.length)Promise.all(jobs).then(()=>{store.set('birdie-try-lows',LOWS);paintLows();if(again)loadLows();});}
 function flushScores(){if(flushing)return flushing;const run=(async()=>{const nm=onlineName();if(!nm)return;for(const e of store.get('birdie-try-outbox',[])){const sent=store.get('birdie-try-sent',{});
-    if(!(sent[e.b]<=e.total)){try{await sendScore({...e,name:nm});}catch(x){if(x.status!==403)throw x;const me=(await signIn()).uid,q=(await readBoard(e.b)).find(y=>y.uid===me);if(!q||q.total>e.total)throw x;}sent[e.b]=e.total;store.set('birdie-try-sent',sent);if(lowBusy[e.b])lowDirty[e.b]=1;else{if(LOWS[e.b])LOWS[e.b].t=0;if($('.pick'))loadLows();}}
+    if(!(sent[e.b]<=e.total)){try{await sendScore({...e,name:nm});}catch(x){if(x.status!==403)throw x;const me=(await signIn()).uid,q=(await readOne(e.b)).find(y=>y.uid===me);if(!q||q.total>e.total)throw x;}sent[e.b]=e.total;store.set('birdie-try-sent',sent);if(lowBusy[e.b])lowDirty[e.b]=1;else{if(LOWS[e.b])LOWS[e.b].t=0;if($('.pick'))loadLows();}}
     store.set('birdie-try-outbox',store.get('birdie-try-outbox',[]).filter(x=>x.b!==e.b||x.total!==e.total));}})();flushing=run;const free=()=>{if(flushing===run)flushing=null;};run.then(free,free);return run;}
 const places=list=>list.map((q,i)=>{const f=list.findIndex(x=>x.total===q.total)+1;return(list.filter(x=>x.total===q.total).length>1?'T':'')+f;});
 function boardRows(list,me,max){const pl=places(list),mi=list.findIndex(q=>q.uid===me);let idx=list.map((_,i)=>i).slice(0,max);if(mi>=max)idx=[...idx.slice(0,max-1),mi];
@@ -2017,7 +2025,7 @@ function askName(done){const p=document.createElement('div');p.id='pop';p.setAtt
   p.innerHTML=`<div class="panel tour"><h2>Join the leaderboard</h2><label for="nm">Name or nickname. Everyone who plays can see it.</label><input id="nm" maxlength="20" autocomplete="nickname"><div class="actions"><button class="btn" id="nmNo">Not now</button><button class="btn primary" id="nmOk">Post my score</button></div></div>`;document.body.appendChild(p);$('#nm').focus();
   const ok=()=>{const v=$('#nm').value.replace(/\s+/g,' ').trim().slice(0,20);if(!v){$('#nm').focus();return;}store.set('birdie-try-name',v);p.remove();done&&done();};
   $('#nmOk').onclick=ok;$('#nm').onkeydown=e=>{if(e.key==='Enter')ok();};$('#nmNo').onclick=()=>p.remove();}
-function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('3-')){later(.6,()=>toast('','Started before the change to one difficulty, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n}${lvT()}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.tag});
+function roundDone(total){if(S.ev)return evDone(total);return; /* test version: ordinary scores stay here */if(!String(S.rid).startsWith('2-')){later(.6,()=>toast('','Started on the old version, so this one stays off the new leaderboard.'));return;}const c=S.course,k=S.round,b=boardId(c,k,S.level),title=`${CR.n} · ${RD().n}${lvT()}`;queueScore({b,name:'',total,par:PARS[c][k],holes:S.scores.slice(),golfer:GF.tag});
   const go=()=>popBoard(b,title,total);onlineName()?go():askName(go);}
 let boardReq=0;
 async function showBoards(c=S.course,k,l='one'){
