@@ -719,7 +719,11 @@ const ord=n=>n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd
 /* ---------------- Renderer & scene ---------------- */
 const canvas=$('#c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+/* Graphics steps: sharpness, shadow size, and how often shadows are redrawn. Step 0 is full quality. */
+const GQ=[[2,2048,1],[1.6,2048,1],[1.3,1024,2],[1,1024,3]],Q={i:0,n:0,a:[],cap:0,probe:null,good:0,f:0,up:0,px:0,skip:30,need:40,ms:0,why:''};
+const qPix=()=>Math.min(window.devicePixelRatio||1,GQ[Q.i][0]);
+{let q=null;try{q=JSON.parse(localStorage.getItem('birdie-try-gfx'));}catch(e){}if(q&&GQ[q.i]&&Date.now()-q.t<72e5){Q.i=q.i;Q.cap=q.c?1:0;}}   // remembered for two hours, then it starts over at full
+renderer.setPixelRatio(qPix());
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const HAZE='#c4d9e4';
@@ -738,11 +742,29 @@ sky.renderOrder=-1;scene.add(sky);
 
 const hemi=new THREE.HemisphereLight('#dceeff','#4a6f30',.62);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff3dc',.95);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+sun.castShadow=true;sun.shadow.mapSize.set(GQ[Q.i][1],GQ[Q.i][1]);
 Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:5,far:420});
 sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
 const SUN_OFF=new V3(-70,140,-48);
+function setGfx(i,why){i=clamp(i,0,GQ.length-1);Q.why=why;const sv=()=>{if(why!=='probe')try{localStorage.setItem('birdie-try-gfx',JSON.stringify({i,c:Q.cap,t:Date.now()}));}catch(e){}};if(i===Q.i){sv();return;}if(i>Q.i&&Q.up){Q.up=0;Q.need*=3;}Q.i=i;renderer.setPixelRatio(qPix());
+  const m=GQ[i][1];if(sun.shadow.mapSize.x!==m){sun.shadow.mapSize.set(m,m);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  renderer.shadowMap.autoUpdate=GQ[i][2]===1;renderer.shadowMap.needsUpdate=true;if(specks.visible)speckU.px.value*=qPix()/(Q.px||qPix());Q.px=qPix();Q.skip=12;Q.a.length=0;sv();}
+/* Called once a frame with the real gap since the last one. Looks at 40 frames at a time.
+   A steady 30 a second can be a slow phone or a battery-saver limit: step down until it speeds up, and if even the lowest step is no faster it is the limit, so put the sharpness back. */
+function watchGfx(ms){if(document.hidden||ms>400){Q.skip=20;Q.a.length=0;return;}if(Q.skip>0){Q.skip--;return;}Q.a.push(ms);if(Q.a.length<40)return;
+  if(state==='power'||state==='return'){Q.a.shift();return;}   // never change anything in the middle of a swing
+  const a=Q.a.slice().sort((x,y)=>x-y),m=a[20],slow=a[33];Q.a.length=0;Q.ms=m;
+  const capped=m>30&&m<37&&slow<40;
+  if(Q.probe){const p=Q.probe;if(m<p.ms*.85){Q.probe=null;return;}if(capped){if(Q.i<GQ.length-1)setGfx(Q.i+1,'probe');else{Q.probe=null;Q.cap=1;setGfx(p.i,'limit');}return;}Q.probe=null;}
+  if(capped){if(!Q.cap&&Q.i<GQ.length-1){Q.probe={i:Q.i,ms:m};setGfx(Q.i+1,'probe');}else{Q.good=0;Q.n=0;}return;}
+  if(Q.cap&&m<28)Q.cap=0;   // the limit is off again
+  const bad=m>21||slow>(Q.cap?45:30);
+  if(bad){Q.good=0;if(++Q.n>=2){Q.n=0;setGfx(Q.i+1,'slow');}}
+  else{Q.n=0;Q.good++;if(Q.up&&Q.good>6)Q.up=0;}}
+// between holes, after a good long smooth stretch, try one step sharper; if that does not hold, wait three times longer before trying again
+setInterval(()=>{let e=$('#gfxT');if(!e){e=document.createElement('div');e.id='gfxT';e.style.cssText='position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:600 11px system-ui;color:#fff;background:rgba(0,0,0,.55);padding:1px 7px;border-radius:8px;pointer-events:none';document.body.appendChild(e);}e.textContent=(Q.ms?Math.round(1000/Q.ms):'…')+' fps · graphics '+(4-Q.i)+' of 4'+(Q.cap?' · battery saver limit':'');},1000);
+function gfxHole(){Q.skip=40;Q.a.length=0;if(Q.i>0&&Q.good>=Q.need&&!Q.probe){Q.good=0;Q.up=1;setGfx(Q.i-1,'up');Q.skip=40;}}
 
 // tiling grass detail (multiplied over every ground texture)
 const detailTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const r=rng(99);
@@ -1081,7 +1103,7 @@ function setTheme(h){TH=THEMES[h.th]||TH0;if(thOn===(h.th||'0')){}thOn=h.th||'0'
   const v=(u,a)=>u.value.set(...a);v(skyU.hor,TH.hor);v(skyU.zen,TH.zen);v(skyU.cl,TH.cl);v(skyU.cs,TH.cs);skyU.cloud.value=TH.cloud;skyU.aur.value=TH.aur;scene.fog.color.set(TH.hz);scene.fog.near=TH.fog?TH.fog[0]:300;scene.fog.far=TH.fog?TH.fog[1]:1500;waterMat.uniforms.hz.value.set(TH.hz);v(waterMat.uniforms.deep,TH.deep);v(waterMat.uniforms.shine,TH.shine);waterMat.uniforms.rip.value=TH.ripple;
   hemi.color.set(TH.hemi[0]);hemi.groundColor.set(TH.hemi[1]);hemi.intensity=TH.hemi[2];sun.color.set(TH.sun[0]);sun.intensity=TH.sun[1];ball.material.color.set(TH.ball);ball.material.emissive.set(TH.ball).multiplyScalar(.333);
   {const x=baseTex.image.getContext('2d');x.fillStyle=TH.base;x.fillRect(0,0,4,4);baseTex.needsUpdate=true;}SURF.rough.name=TH.rough;
-  specks.visible=!!TH.speck;if(TH.speck){const e=TH.speck===1,lf=TH.speck===3;speckU.dir.value.set(e?.5:lf?1.7:.8,e?1.3:lf?-1.1:-2.6,.3);speckU.col.value.set(...(e?[1,.52,.16]:lf?[.86,.42,.12]:[1,1,1]));speckU.px.value=(e?13:lf?17:20)*Math.min(devicePixelRatio||1,2);}}
+  specks.visible=!!TH.speck;if(TH.speck){const e=TH.speck===1,lf=TH.speck===3;speckU.dir.value.set(e?.5:lf?1.7:.8,e?1.3:lf?-1.1:-2.6,.3);speckU.col.value.set(...(e?[1,.52,.16]:lf?[.86,.42,.12]:[1,1,1]));speckU.px.value=(e?13:lf?17:20)*qPix();Q.px=qPix();}}
 const TSETS={};
 function treeSet(k){if(!k)return{G,TM};if(TSETS[k])return TSETS[k];const P=THEMES[k].plant,cr2=[],mt=[];
   // merge simple coloured shapes into one geometry, one unit tall
@@ -2040,7 +2062,7 @@ async function showBoards(c=S.course,k,l='one'){
 function importOld(){const m=/^#from-([A-Za-z0-9_-]+)$/.exec(location.hash);if(!m)return;try{history.replaceState(null,'',location.pathname);const o=JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')));
   for(const k in o){if(k==='birdie-rush-lou'){localStorage.setItem(k,'1');continue;}const v=+o[k];if(/^birdie-rush-best-[a-z0-9-]{1,40}$/.test(k)&&v>8&&v<200){const h=+localStorage.getItem(k)||0;if(!h||v<h)localStorage.setItem(k,v);}}}catch(e){}}
 
-function startHole(i,keep){if(CEL.on){CEL.end=()=>{};celEnd();}   // i = position in the round
+function startHole(i,keep){gfxHole();if(CEL.on){CEL.end=()=>{};celEnd();}   // i = position in the round
   S.pos=i;S.holeIdx=RD().seq[i];hole=HOLES[S.holeIdx];const rnd=S.ev?holeRnd('ev-'+S.ev.id,i):S.t?holeRnd(S.t.code,i):Math.random;if(S.ev)hole.lastPin=null;
   if(S.t){S.t.s=S.scores.slice(0,i);S.t.p=S.ps;S.t.open=1;saveTour();}else if(i&&!keep)saveRound({r:S.rid,g:S.golfer,y:S.bag||'std',c:S.course,k:S.round,l:S.level,i,s:S.scores.slice(0,i),p:S.ps});placePin(hole,rnd);if(keep&&inPoly(hole.greenP,...keep.pin)){hole.pin=hole.lastPin=keep.pin.slice();hole.spine=hole.route=[hole.tee,...hole.aims,hole.pin];}buildHole(hole);
   S.strokes=0;S.ball.set(hole.tee[0],0,hole.tee[1]+1);S.lie='tee';S.view=false;
@@ -2082,16 +2104,19 @@ function updateAimVisuals(){
   drawTag(isChip()?'':fmtY(c));stanceHUD();
 }
 
-function tap(){if(tourOpen())return;
+function tap(ev){if(tourOpen())return;
+  const pn=performance.now(),ts=ev&&ev.timeStamp,tn=ts>pn-250&&ts<=pn?ts:pn;
+  if(mine()&&state==='power'){const u=Math.max(0,tn-sw.t0)/1000/speedCfg().up;sw.v=Math.max(.01,u<=1?u:2-u);}
+  else if(mine()&&state==='return')sw.v=Math.max(-.12,sw.pw-Math.max(0,tn-sw.t1)/1000/speedCfg().ret*1.12);
   ensureAudio();
   if(!mine()&&state!=='intro'&&!CEL.on){if(!S.h.fast){S.h.fast=1;updateSwingBtn();}return;}
   if(CEL.on){celSkip();return;}
   if(rolling()){if(!pFast&&performance.now()-hitAt>350){pFast=1;updateSwingBtn();}return;}   // a double tap on impact doesn't count
   if(state==='intro'){userStart();return;}
   if(state==='aim'&&(pFast||performance.now()-fastEnd<450))return;   // still tapping as the ball stops: don't start the next swing
-  if(state==='aim'){closeSpin();S.view=false;state='power';sw.t0=performance.now();sw.v=0;sfx('tick');buzz(8);$('#hint').hidden=true;updateHUD();return;}
+  if(state==='aim'){closeSpin();S.view=false;state='power';sw.t0=tn;sw.v=0;sfx('tick');buzz(8);$('#hint').hidden=true;updateHUD();return;}
   if(state==='power'&&isPutt()){sw.pw=clamp(sw.v,0,1);sfx('tick');strike(0);return;}
-  if(state==='power'){sw.pw=clamp(sw.v,0,1);state='return';sw.t1=performance.now();sfx('tick');buzz(8);updateSwingBtn();return;}
+  if(state==='power'){sw.pw=clamp(sw.v,0,1);state='return';sw.t1=tn;sfx('tick');buzz(8);updateSwingBtn();return;}
   if(state==='return'){strike(sw.v);return;}
 }
 const drift=()=>GF.ctl*clamp(.5+.5*(CLUBS[S.club].carry-86)/159,.5,1);
@@ -2445,11 +2470,11 @@ doc.addEventListener('touchend',e=>{if(e.defaultPrevented||!e.changedTouches.len
 doc.addEventListener('dblclick',e=>{if(!e.target.closest('input'))e.preventDefault();},{passive:false});
 // no accidental two-thumb zoom during a round, but always allow pinching back out
 doc.addEventListener('gesturestart',e=>{if(!doc.body.classList.contains('menu')&&!(window.visualViewport&&visualViewport.scale>1.01))e.preventDefault();},{passive:false});}
-$('#swing').addEventListener('pointerdown',e=>{e.preventDefault();tap();});
-$('#swing').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tap();}});
+$('#swing').addEventListener('pointerdown',e=>{e.preventDefault();tap(e);});
+$('#swing').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tap(e);}});
 addEventListener('keydown',e=>{
   if(!$('#scorecard').hidden||tourOpen())return;
-  if(e.code==='Space'){e.preventDefault();tap();}
+  if(e.code==='Space'){e.preventDefault();tap(e);}
   else if(!mine())return;
   else if(state==='aim'&&e.key==='ArrowLeft')aimBy(isPutt()?.004:.01);
   else if(state==='aim'&&e.key==='ArrowRight')aimBy(isPutt()?-.004:-.01);
@@ -2630,6 +2655,7 @@ function clearChase(b=B.p){const a=camPos,L=Math.hypot(b.x-a.x,b.z-a.z)||1;for(c
   if(u>-.35&&u<1-1.5/L){const c=clamp(u,0,1),q=Math.hypot(t.x-a.x-(b.x-a.x)*c,t.z-a.z-(b.z-a.z)*c);hid=q<.32*t.h+.6&&t.y+t.h>a.y+(b.y-a.y)*c-1;}
   if(hid!==t.hid){t.hid=hid;t.set.forEach(o=>{o.setMatrixAt(t.i,hid?NONE:t.m);o.instanceMatrix.needsUpdate=true;});}}}
 function frame(now){
+  watchGfx(now-last);
   const dt=clamp((now-last)/1000,0,.05)*(!CEL.on&&(pFast||S.h&&S.h.t&&S.h.fast)?4:1);last=now;clock+=dt;if(pFast&&!rolling()){pFast=0;fastEnd=now;updateSwingBtn();}
   for(let i=timers.length-1;i>=0;i--){timers[i].t-=dt;if(timers[i].t<=0){const f=timers[i].fn;timers.splice(i,1);f();}}
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('#toast').innerHTML='';}
@@ -2699,10 +2725,12 @@ function frame(now){
   focus.copy(state==='card'?pinV():CEL.on&&CEL.phase==='man'?golfer.position:bp);focus.y=H(focus.x,focus.z);
   sun.position.copy(focus).add(SUN_OFF);sun.target.position.copy(focus);
 
+  if(GQ[Q.i][2]>1&&++Q.f>=GQ[Q.i][2]){Q.f=0;renderer.shadowMap.needsUpdate=true;}
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
 
+if(GQ[Q.i][2]>1)renderer.shadowMap.autoUpdate=false;
 setLevel('one');
 importOld();if(!TIPS.off&&!TIPS.on){try{if(Object.keys(localStorage).some(k=>/^birdie-(rush|try)-best/.test(k))){TIPS.off=1;saveTips();}}catch(e){}}flushScores().catch(()=>{});setGolfer('pip');drawSpin();S.round='front';setCourseQuiet();backdrop();
 later(.05,openInvite);
